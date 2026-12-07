@@ -1,0 +1,558 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from '../components/Button';
+import { LocationHelp } from '../components/LocationHelp';
+import { ReportForm, ReportList } from '../components/Reports';
+import { Tacho } from '../components/Tacho';
+import TrainMap from '../components/TrainMap';
+import type { CameraMode, MapTrain } from '../components/TrainMap.types';
+import { DEFAULT_CENTER, isFirebaseConfigured } from '../config';
+import { useKeepOpenHint } from '../hooks/useKeepOpenHint';
+import { useKeepScreenOn } from '../hooks/useKeepScreenOn';
+import type { BackgroundMode } from '../hooks/useOwnLocation';
+import { useTrip } from '../hooks/useTrip';
+import { ALARM_RADII_M } from '../lib/destinationAlarm';
+import { formatAge, formatClock, formatDistance, formatDuration, formatKmh } from '../lib/format';
+import type { ReportGroup } from '../lib/reports';
+import { isValidTrainKey, normalizeTrainNumber, trainLabel } from '../lib/trainNumber';
+import { openLocationSettings } from '../location/background';
+import { useDiary } from '../state/diary';
+import { DEMO_TRAIN } from '../sync/demoData';
+import { colors, radius, shadow, tabular } from '../theme';
+import type { LatLon, ReportCategory } from '../types';
+
+export default function TripRoute() {
+  const params = useLocalSearchParams<{ zug?: string; demo?: string; watch?: string }>();
+  const demo = params.demo === '1';
+  const watch = params.watch === '1';
+  const zug = typeof params.zug === 'string' ? normalizeTrainNumber(params.zug) : '';
+  if (demo) return <TripScreen train={watch ? null : DEMO_TRAIN} demo />;
+  if (!isFirebaseConfigured) return <Redirect href="/" />;
+  if (watch) return <TripScreen train={null} demo={false} />;
+  if (!isValidTrainKey(zug)) return <Redirect href="/" />;
+  return <TripScreen train={zug} demo={false} />;
+}
+
+type Panel = { kind: 'main' } | { kind: 'report'; category?: ReportCategory } | { kind: 'train'; key: string } | { kind: 'end' };
+
+function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
+  useKeepScreenOn();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const trip = useTrip({ train, demo });
+  const { addTrip } = useDiary();
+
+  const [camera, setCamera] = useState<CameraMode>(train ? 'follow' : 'overview');
+  const [cameraNonce, setCameraNonce] = useState(0);
+  const [panel, setPanel] = useState<Panel>({ kind: 'main' });
+  const [panelHeight, setPanelHeight] = useState(0);
+  const [topHeight, setTopHeight] = useState(0);
+  const [picking, setPicking] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [locationHelpOpen, setLocationHelpOpen] = useState(false);
+  const [otherReportsState, setOtherReports] = useState<{ key: string; groups: ReportGroup[] } | null>(null);
+
+  const selectedKey = panel.kind === 'train' ? panel.key : null;
+  const mapTrains = useMemo<MapTrain[]>(
+    () =>
+      trip.trains.map((t) => ({
+        key: t.key,
+        lat: t.lat,
+        lon: t.lon,
+        label: trainLabel(t.key),
+        riders: t.riders,
+        mine: t.key === train,
+        selected: t.key === selectedKey,
+        stale: trip.now - t.t > 90_000,
+      })),
+    [trip.trains, trip.now, train, selectedKey],
+  );
+
+  // Reports of a train tapped on the map.
+  const { watchReports, myId } = trip;
+  useEffect(() => {
+    if (!selectedKey || !myId) return;
+    return watchReports(selectedKey, (groups) => setOtherReports({ key: selectedKey, groups }));
+  }, [selectedKey, myId, watchReports]);
+  const otherReports = otherReportsState && otherReportsState.key === selectedKey ? otherReportsState.groups : [];
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 2400);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const selectCamera = (mode: CameraMode) => {
+    setCamera(mode);
+    setCameraNonce((n) => n + 1);
+  };
+
+  const onPressMap = (point: LatLon) => {
+    if (!picking) {
+      if (panel.kind === 'train') setPanel({ kind: 'main' });
+      return;
+    }
+    trip.setAlarm(point);
+    setPicking(false);
+    setToast('Zielwecker gestellt');
+  };
+
+  const leave = () => router.replace('/');
+  const endRide = async (save: boolean) => {
+    const result = trip.finish();
+    if (save && result) {
+      await addTrip(result);
+      router.replace({ pathname: '/diary/[id]', params: { id: result.id } });
+      return;
+    }
+    leave();
+  };
+
+  const keepOpen = useKeepOpenHint(!demo && train !== null && trip.me !== null);
+  const status = statusBadge(trip.status, trip.statusMessage, trip.location.status, demo);
+  const locationDenied = !demo && trip.location.status === 'denied';
+  const backgroundHint = Platform.OS !== 'web' && trip.location.status === 'active' ? backgroundHintFor(trip.location.background) : null;
+  const fellowsText =
+    trip.fellows === 0 ? 'Noch keine Mitreisenden mit Zügig' : trip.fellows === 1 ? '1 Mitreisende*r mit Zügig' : `${trip.fellows} Mitreisende mit Zügig`;
+  const selectedTrain = selectedKey ? trip.trains.find((t) => t.key === selectedKey) ?? null : null;
+
+  return (
+    <View style={styles.screen}>
+      <TrainMap
+        trains={mapTrains}
+        me={trip.me}
+        myTrack={trip.myTrack}
+        destination={trip.alarm ? { point: trip.alarm.destination, radiusM: trip.alarm.radiusM } : null}
+        camera={camera}
+        cameraNonce={cameraNonce}
+        onUserPan={() => setCamera('free')}
+        onPressMap={onPressMap}
+        onPressTrain={(key) => {
+          setPicking(false);
+          setPanel(key === train ? { kind: 'main' } : { kind: 'train', key });
+        }}
+        insets={{ top: topHeight, bottom: panelHeight }}
+        initialCenter={DEFAULT_CENTER}
+        initialZoom={6}
+      />
+
+      <View style={[styles.top, { paddingTop: insets.top + 8 }]} onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)} pointerEvents="box-none">
+        {train ? (
+          <Tacho speed={trip.me?.speed ?? null} distanceM={trip.distanceM} durationMs={trip.now - trip.startedAt} />
+        ) : (
+          <Pressable onPress={leave} style={[styles.backChip, shadow]} accessibilityRole="button" accessibilityLabel="Zurück">
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
+            <Text style={styles.backText}>Zurück</Text>
+          </Pressable>
+        )}
+        <View style={styles.topRight} pointerEvents="box-none">
+          <View style={[styles.trainChip, shadow]}>
+            <Text style={styles.trainChipLabel}>{demo ? 'Demo' : train ? 'Mein Zug' : 'Live-Karte'}</Text>
+            <Text style={styles.trainChipTitle}>{train ? trainLabel(train) : `${trip.trains.length} Züge`}</Text>
+            {train ? (
+              <View style={styles.fellowRow} accessibilityLabel={fellowsText}>
+                <Ionicons name="people" size={14} color={colors.primary} />
+                <Text style={[styles.fellowText, tabular]}>{trip.fellows}</Text>
+              </View>
+            ) : null}
+          </View>
+          {status ? (
+            <Pressable
+              disabled={!locationDenied}
+              onPress={() => (Platform.OS === 'web' ? setLocationHelpOpen(true) : void Linking.openSettings())}
+              style={[styles.badge, shadow, { backgroundColor: status.bg }]}
+            >
+              <Text style={[styles.badgeText, { color: status.fg }]} numberOfLines={3}>
+                {status.text}
+                {locationDenied ? ' ›' : ''}
+              </Text>
+            </Pressable>
+          ) : null}
+          {backgroundHint && train ? (
+            <Pressable onPress={backgroundHint} style={[styles.bgChip, shadow]} accessibilityRole="button">
+              <Ionicons name="phone-portrait-outline" size={14} color={colors.warn} />
+              <Text style={styles.bgChipText}>Nur bei offener App</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+
+      {picking ? (
+        <View style={[styles.floatWrap, { top: topHeight + 4 }]} pointerEvents="box-none">
+          <View style={[styles.floatCard, shadow]}>
+            <Ionicons name="flag" size={18} color={colors.danger} />
+            <Text style={styles.floatText}>Tippe auf der Karte auf dein Ziel, zum Beispiel deinen Ausstiegsbahnhof.</Text>
+            <Pressable onPress={() => setPicking(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Abbrechen">
+              <Ionicons name="close" size={18} color={colors.muted} />
+            </Pressable>
+          </View>
+        </View>
+      ) : locationHelpOpen && locationDenied ? (
+        <View style={[styles.floatWrap, { top: topHeight + 4 }]} pointerEvents="box-none">
+          <View style={[styles.helpCard, shadow]}>
+            <Text style={styles.helpTitle}>Standort freigeben</Text>
+            <LocationHelp />
+            <View style={styles.helpActions}>
+              <Button title="Schließen" variant="ghost" onPress={() => setLocationHelpOpen(false)} />
+              <Button
+                title="Erneut versuchen"
+                onPress={() => {
+                  setLocationHelpOpen(false);
+                  trip.location.retry();
+                }}
+              />
+            </View>
+          </View>
+        </View>
+      ) : keepOpen.hint ? (
+        <View style={[styles.floatWrap, { top: topHeight + 4 }]} pointerEvents="box-none">
+          <View style={[styles.floatCard, shadow]} accessibilityRole="alert">
+            <Ionicons name="phone-portrait-outline" size={18} color={colors.warn} />
+            <Text style={styles.floatText}>
+              {keepOpen.hint === 'start'
+                ? 'Display anlassen: Im Browser zeichnet Zügig nur auf, solange diese Seite geöffnet ist.'
+                : 'Während die Seite im Hintergrund war, wurde nichts aufgezeichnet. Lass das Display an.'}
+            </Text>
+            <Pressable onPress={keepOpen.dismiss} hitSlop={10} accessibilityRole="button" accessibilityLabel="Hinweis schließen">
+              <Ionicons name="close" size={18} color={colors.muted} />
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      <View style={[styles.mapButtons, { bottom: panelHeight + 14 }]}>
+        <MapButton icon="map" active={camera === 'overview'} onPress={() => selectCamera('overview')} label="Alle Züge zeigen" />
+        {trip.me ? <MapButton icon="navigate" active={camera === 'follow'} onPress={() => selectCamera('follow')} label="Mir folgen" /> : null}
+      </View>
+
+      <View
+        style={[styles.panel, shadow, { paddingBottom: insets.bottom + 12, maxHeight: height * 0.55 }]}
+        onLayout={(e) => setPanelHeight(e.nativeEvent.layout.height)}
+      >
+        <ScrollView contentContainerStyle={styles.panelContent} keyboardShouldPersistTaps="handled">
+          {panel.kind === 'report' && train ? (
+            <ReportForm
+              trainLabel={trainLabel(train)}
+              initialCategory={panel.category}
+              onCancel={() => setPanel({ kind: 'main' })}
+              onSend={async (input) => {
+                await trip.sendReport(train, input);
+                setPanel({ kind: 'main' });
+                setToast('Danke für deine Meldung!');
+              }}
+            />
+          ) : panel.kind === 'end' ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Fahrt beenden?</Text>
+              <Text style={styles.muted}>
+                {formatDistance(trip.distanceM)} in {formatDuration(trip.now - trip.startedAt)}. Das Reisetagebuch bleibt nur auf diesem
+                Gerät.
+              </Text>
+              <Button title="Im Tagebuch speichern" icon="book" onPress={() => void endRide(true)} />
+              <Button title="Nicht speichern" variant="secondary" onPress={() => void endRide(false)} />
+              <Button title="Weiterfahren" variant="ghost" onPress={() => setPanel({ kind: 'main' })} />
+            </View>
+          ) : panel.kind === 'train' ? (
+            <View style={styles.section}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.sectionTitle}>{trainLabel(panel.key)}</Text>
+                <Pressable onPress={() => setPanel({ kind: 'main' })} hitSlop={10} accessibilityRole="button" accessibilityLabel="Schließen">
+                  <Ionicons name="close" size={24} color={colors.muted} />
+                </Pressable>
+              </View>
+              {selectedTrain ? (
+                <Text style={styles.muted}>
+                  {selectedTrain.riders === 1 ? '1 Gerät meldet' : `${selectedTrain.riders} Geräte melden`} diesen Zug ·{' '}
+                  {formatKmh(selectedTrain.speed)} · {formatAge(trip.now - selectedTrain.t)}
+                </Text>
+              ) : (
+                <Text style={styles.muted}>Gerade keine aktuelle Position.</Text>
+              )}
+              <ReportList groups={otherReports} now={trip.now} empty="Keine aktuellen Meldungen für diesen Zug." />
+            </View>
+          ) : train ? (
+            <>
+              {trip.standstill ? (
+                <View style={[styles.banner, { backgroundColor: '#FFF4E5' }]}>
+                  <Ionicons name="pause-circle" size={22} color={colors.warn} />
+                  <View style={styles.flex}>
+                    <Text style={styles.bannerTitle}>Zug steht seit {formatClock(trip.standstill.since)} Uhr</Text>
+                    <Text style={styles.muted}>{formatDuration(trip.now - trip.standstill.since)} Stillstand</Text>
+                  </View>
+                  <Button title="Melden" variant="secondary" onPress={() => setPanel({ kind: 'report', category: 'verspaetung' })} style={styles.smallButton} />
+                </View>
+              ) : null}
+
+              <AlarmSection
+                alarm={trip.alarm}
+                check={trip.alarmCheck}
+                onPick={() => {
+                  setPicking(true);
+                  selectCamera(trip.me ? 'follow' : 'overview');
+                }}
+                onRadius={trip.setAlarmRadius}
+                onRemove={() => trip.setAlarm(null)}
+              />
+
+              <View style={styles.section}>
+                <View style={styles.rowBetween}>
+                  <View style={styles.flex}>
+                    <Text style={styles.sectionTitle}>Meldungen</Text>
+                    <Text style={styles.muted}>{fellowsText}</Text>
+                  </View>
+                  <Button title="Melden" icon="megaphone" onPress={() => setPanel({ kind: 'report' })} style={styles.smallButton} />
+                </View>
+                <ReportList
+                  groups={trip.myReports}
+                  now={trip.now}
+                  empty="Noch keine Meldungen in den letzten 45 Minuten. Ist etwas los im Zug? Melde es für alle."
+                />
+              </View>
+              <Button title="Fahrt beenden" icon="stop-circle" variant="ghost" onPress={() => setPanel({ kind: 'end' })} />
+            </>
+          ) : (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Züge mit Zügig-Nutzern</Text>
+              {trip.trains.length === 0 ? (
+                <Text style={styles.muted}>Gerade ist kein Zug unterwegs, den jemand teilt.</Text>
+              ) : (
+                trip.trains.map((t) => (
+                  <Pressable key={t.key} onPress={() => setPanel({ kind: 'train', key: t.key })} style={styles.trainRow} accessibilityRole="button">
+                    <Ionicons name="train" size={20} color={colors.primary} />
+                    <Text style={styles.trainRowTitle}>{trainLabel(t.key)}</Text>
+                    <Text style={styles.muted}>
+                      {t.riders} · {formatKmh(t.speed)}
+                    </Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+                  </Pressable>
+                ))
+              )}
+            </View>
+          )}
+        </ScrollView>
+      </View>
+
+      {toast ? (
+        <View style={styles.toast} pointerEvents="none">
+          <Text style={styles.toastText}>{toast}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function AlarmSection({
+  alarm,
+  check,
+  onPick,
+  onRadius,
+  onRemove,
+}: {
+  alarm: ReturnType<typeof useTrip>['alarm'];
+  check: ReturnType<typeof useTrip>['alarmCheck'];
+  onPick: () => void;
+  onRadius: (m: number) => void;
+  onRemove: () => void;
+}) {
+  if (!alarm) {
+    return (
+      <Pressable onPress={onPick} style={styles.alarmButton} accessibilityRole="button">
+        <Ionicons name="alarm" size={20} color={colors.primary} />
+        <View style={styles.flex}>
+          <Text style={styles.alarmTitle}>Zielwecker stellen</Text>
+          <Text style={styles.muted}>Weckt dich vor deinem Ausstieg</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+      </Pressable>
+    );
+  }
+  return (
+    <View style={[styles.banner, { backgroundColor: alarm.triggered ? '#FDECEC' : colors.primarySoft, flexDirection: 'column', alignItems: 'stretch' }]}>
+      <View style={styles.rowBetween}>
+        <View style={[styles.row, styles.flex]}>
+          <Ionicons name={alarm.triggered ? 'alarm' : 'alarm-outline'} size={20} color={alarm.triggered ? colors.danger : colors.primary} />
+          <Text style={styles.bannerTitle}>
+            {alarm.triggered ? 'Bald da! ' : 'Zielwecker: '}
+            {check ? `noch ${formatDistance(check.distanceM)}` : 'warte auf Standort'}
+            {check?.etaMs ? (check.etaMs < 60_000 ? ' · gleich' : ` · ca. ${formatDuration(check.etaMs)}`) : ''}
+          </Text>
+        </View>
+        <Pressable onPress={onRemove} hitSlop={10} accessibilityRole="button" accessibilityLabel="Zielwecker entfernen">
+          <Ionicons name="trash-outline" size={20} color={colors.muted} />
+        </Pressable>
+      </View>
+      <View style={styles.radiusRow}>
+        <Text style={styles.muted}>Wecken ab</Text>
+        {ALARM_RADII_M.map((r) => (
+          <Pressable
+            key={r}
+            onPress={() => onRadius(r)}
+            style={[styles.radiusChip, r === alarm.radiusM && styles.radiusChipActive]}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: r === alarm.radiusM }}
+          >
+            <Text style={[styles.radiusText, r === alarm.radiusM && { color: '#FFFFFF' }]}>{formatDistance(r)}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function MapButton({ icon, active, onPress, label }: { icon: ComponentProps<typeof Ionicons>['name']; active: boolean; onPress: () => void; label: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      style={[styles.mapButton, shadow, active && { backgroundColor: colors.primary }]}
+    >
+      <Ionicons name={icon} size={22} color={active ? '#FFFFFF' : colors.text} />
+    </Pressable>
+  );
+}
+
+/** Explanation for the "Nur bei offener App" chip – or `null` when recording keeps running in the background. */
+function backgroundHintFor(mode: BackgroundMode): (() => void) | null {
+  const title = 'Nur bei offener App';
+  switch (mode) {
+    case 'expo-go':
+      return () =>
+        Alert.alert(
+          title,
+          'In Expo Go zeichnet Zügig nur auf, solange die App im Vordergrund ist. Für den Hintergrund brauchst du den Entwicklungs-Build (Anleitung: docs/ENTWICKLUNGS-BUILD.md).',
+        );
+    case 'denied':
+      return () =>
+        Alert.alert(
+          title,
+          `Damit Tagebuch, Zielwecker und Mitreisende auch bei gesperrtem Display funktionieren, stelle den Standortzugriff für Zügig auf ${
+            Platform.OS === 'ios' ? '„Immer“' : '„Immer zulassen“'
+          }.`,
+          [
+            { text: 'Später', style: 'cancel' },
+            { text: 'Einstellungen öffnen', onPress: () => void openLocationSettings() },
+          ],
+        );
+    case 'unavailable':
+    case 'error':
+      return () => Alert.alert(title, 'Auf diesem Gerät kann Zügig nicht im Hintergrund aufzeichnen. Lass die App während der Fahrt geöffnet.');
+    default:
+      return null;
+  }
+}
+
+function statusBadge(status: string, message: string | undefined, locationStatus: string, demo: boolean): { text: string; fg: string; bg: string } | null {
+  const error = { fg: '#FFFFFF', bg: colors.danger };
+  if (!demo && locationStatus === 'denied') return { text: 'Standort nicht freigegeben', ...error };
+  if (!demo && locationStatus === 'error') return { text: 'GPS-Fehler', ...error };
+  if (!demo && locationStatus === 'requesting') return { text: 'Suche GPS …', fg: colors.text, bg: colors.card };
+  if (status === 'error') return { text: message ?? 'Verbindungsfehler', ...error };
+  if (status === 'offline') return { text: 'Offline – verbinde neu …', fg: '#FFFFFF', bg: colors.warn };
+  if (status === 'connecting') return { text: 'Verbinde …', fg: colors.text, bg: colors.card };
+  if (demo) return { text: 'Simulierte Züge', fg: colors.primaryPressed, bg: colors.primarySoft };
+  return null;
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#E5E7EB' },
+  flex: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  top: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  topRight: { alignItems: 'flex-end', gap: 8, maxWidth: 220 },
+  backChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: colors.card,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingLeft: 8,
+    paddingRight: 14,
+  },
+  backText: { fontSize: 15, fontWeight: '700', color: colors.text },
+  trainChip: { backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 8, alignItems: 'flex-end' },
+  trainChipLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
+  trainChipTitle: { fontSize: 20, fontWeight: '800', color: colors.text },
+  fellowRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  fellowText: { fontSize: 14, fontWeight: '800', color: colors.primary },
+  badge: { borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 6 },
+  badgeText: { fontSize: 13, fontWeight: '700' },
+  bgChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.card,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  bgChipText: { fontSize: 13, fontWeight: '700', color: colors.warn },
+  floatWrap: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
+  floatCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    maxWidth: 560,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  floatText: { flexShrink: 1, fontSize: 14, color: colors.text, lineHeight: 19 },
+  helpCard: { width: '100%', maxWidth: 560, backgroundColor: colors.card, borderRadius: radius.md, padding: 16, gap: 12 },
+  helpTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
+  helpActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  mapButtons: { position: 'absolute', right: 12, gap: 10 },
+  mapButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  panel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.card,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+  },
+  panelContent: { padding: 16, gap: 14, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  section: { gap: 10 },
+  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  muted: { fontSize: 14, color: colors.muted, lineHeight: 19 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, padding: 12 },
+  bannerTitle: { fontSize: 15, fontWeight: '700', color: colors.text, flexShrink: 1 },
+  smallButton: { paddingVertical: 9, paddingHorizontal: 14 },
+  alarmButton: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  alarmTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  radiusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 },
+  radiusChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.card },
+  radiusChipActive: { backgroundColor: colors.primary },
+  radiusText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  trainRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  trainRowTitle: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text },
+  toast: {
+    position: 'absolute',
+    alignSelf: 'center',
+    top: '40%',
+    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
+  toastText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+});

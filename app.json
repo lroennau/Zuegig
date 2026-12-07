@@ -1,0 +1,63 @@
+{
+  "expo": {
+    "name": "Zügig",
+    "slug": "zuegig",
+    "scheme": "zuegig",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "de.lroennau.zuegig",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "de.lroennau.zuegig",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F766E",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "lang": "de",
+      "favicon": "./assets/favicon.png",
+      "name": "Zügig",
+      "shortName": "Zügig",
+      "description": "Live-Karte der Züge, Meldungen aus dem Zug und dein Reisetagebuch",
+      "themeColor": "#0F766E",
+      "backgroundColor": "#F4F5F7"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-dev-client",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Zügig zeigt während deiner Zugfahrt, wo dein Zug gerade ist, und zeichnet die Fahrt für dein Reisetagebuch auf.",
+          "locationAlwaysAndWhenInUsePermission": "Damit Tagebuch, Zielwecker und die Live-Karte auch bei gesperrtem Display funktionieren, nutzt Zügig deinen Standort während einer Fahrt auch im Hintergrund – nur bis du die Fahrt beendest.",
+          "locationAlwaysPermission": "Damit Tagebuch, Zielwecker und die Live-Karte auch bei gesperrtem Display funktionieren, nutzt Zügig deinen Standort während einer Fahrt auch im Hintergrund – nur bis du die Fahrt beendest.",
+          "locationFullAccuracyPermission": "Für die Zugposition und den Zielwecker braucht Zügig deinen genauen Standort.",
+          "motionUsagePermission": false,
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0F766E"
+        }
+      ],
+      "./plugins/withoutBackgroundFetch"
+    ]
+  }
+}
