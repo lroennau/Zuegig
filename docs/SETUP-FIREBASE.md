@@ -6,7 +6,7 @@ Ohne Firebase läuft nur der Demo-Modus. Die Einrichtung dauert etwa 10 Minuten 
 
 1. https://console.firebase.google.com öffnen und mit dem Google-Konto anmelden.
 2. **Projekt erstellen** → Name `zuegig`. Google Analytics wird nicht gebraucht.
-3. Die Projekt-ID (z. B. `zuegig-1a2b3`) in [`.firebaserc`](../.firebaserc) eintragen (statt `zuegig-xxxxx`).
+3. Die Projekt-ID ist `zuegig` und steht schon in [`.firebaserc`](../.firebaserc).
 
 ## 2. Anonyme Anmeldung aktivieren
 
@@ -21,7 +21,7 @@ Es gibt keine Registrierung. Die anonyme Kennung erlaubt den Regeln aber zu prü
 - Standort: **Belgien (europe-west1)**
 - Sicherheitsregeln: **Im gesperrten Modus starten**
 
-Notiere die URL, z. B. `https://zuegig-xxxxx-default-rtdb.europe-west1.firebasedatabase.app`.
+Die URL lautet dann `https://zuegig-default-rtdb.europe-west1.firebasedatabase.app` (so steht sie schon in `.env.example`). Zeigt die Konsole eine andere, diese eintragen.
 
 ## 4. Sicherheitsregeln veröffentlichen
 

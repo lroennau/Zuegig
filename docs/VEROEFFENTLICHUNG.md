@@ -62,7 +62,7 @@ Zum Erstellen eignen sich Generatoren wie der [Datenschutz-Generator](https://da
 
 Die Auftragsverarbeitung mit Google regeln die „Firebase Data Processing and Security Terms“, die Teil der Firebase-Bedingungen sind. Google wird in der Datenschutzerklärung als Auftragsverarbeiter genannt.
 
-**Die Seiten sind schon eingebaut** (seit Version 1.0.0): `/datenschutz` und `/impressum`, in der Web-Version also `https://zuegig-xxxxx.web.app/datenschutz` und `…/impressum`. In der App sind sie unten auf der Startseite und auf der Profilseite verlinkt. Was du noch tun musst:
+**Die Seiten sind schon eingebaut** (seit Version 1.0.0): `/datenschutz` und `/impressum`, in der Web-Version also `https://zuegig.web.app/datenschutz` und `…/impressum`. In der App sind sie unten auf der Startseite und auf der Profilseite verlinkt. Was du noch tun musst:
 
 1. **Deine Angaben eintragen** in `src/legal/operator.ts`: Name, Straße, PLZ und Ort, E-Mail, optional Telefon. Solange etwas fehlt, zeigen beide Seiten einen gelben Hinweis.
 2. **Den Text prüfen:** `src/legal/content.ts` enthält einen auf Zügig zugeschnittenen Entwurf mit allen Punkten aus der Tabelle oben. Gleiche ihn mit einem Generator ab oder lass ihn prüfen und passe ihn dort an.
@@ -119,9 +119,9 @@ Die `eas.json` liegt schon im Projekt, mit drei Profilen: `development` (Entwick
 
 ```bash
 eas env:create --name EXPO_PUBLIC_FIREBASE_API_KEY      --value "…" --environment production --visibility plaintext
-eas env:create --name EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN  --value "zuegig-xxxxx.firebaseapp.com" --environment production --visibility plaintext
+eas env:create --name EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN  --value "zuegig.firebaseapp.com" --environment production --visibility plaintext
 eas env:create --name EXPO_PUBLIC_FIREBASE_DATABASE_URL --value "…" --environment production --visibility plaintext
-eas env:create --name EXPO_PUBLIC_FIREBASE_PROJECT_ID   --value "zuegig-xxxxx" --environment production --visibility plaintext
+eas env:create --name EXPO_PUBLIC_FIREBASE_PROJECT_ID   --value "zuegig" --environment production --visibility plaintext
 eas env:create --name EXPO_PUBLIC_FIREBASE_APP_ID       --value "…" --environment production --visibility plaintext
 eas env:create --name EXPO_PUBLIC_TILE_URL              --value "…" --environment production --visibility plaintext
 eas env:create --name EXPO_PUBLIC_TILE_ATTRIBUTION      --value "…" --environment production --visibility plaintext
@@ -136,7 +136,7 @@ Das Profil `production` der `eas.json` holt sich diese Werte über `"environment
 
 ## Teil B: Browser (Web-Version)
 
-Die Web-Version liegt bei **Firebase Hosting**, die Konfiguration steht schon in `firebase.json`. Ergebnis: `https://zuegig-xxxxx.web.app`, mit HTTPS, das der Browser für den Standort braucht.
+Die Web-Version liegt bei **Firebase Hosting**, die Konfiguration steht schon in `firebase.json`. Ergebnis: `https://zuegig.web.app`, mit HTTPS, das der Browser für den Standort braucht.
 
 ### B1. Kartenanbieter: Geoapify (eingerichtet)
 
@@ -162,7 +162,7 @@ Der Schlüssel steht später im Code der Webseite. Das ist bei Kartendiensten no
 npx firebase-tools login       # öffnet den Browser: mit dem Google-Konto des Firebase-Projekts anmelden
 ```
 
-Die Firebase CLI muss dafür nicht installiert sein: `npx` lädt sie beim ersten Aufruf (dauert etwa eine Minute) und merkt sie sich. Die Projekt-ID `zuegig-xxxxx` steht schon in `.firebaserc`.
+Die Firebase CLI muss dafür nicht installiert sein: `npx` lädt sie beim ersten Aufruf (dauert etwa eine Minute) und merkt sie sich. Die Projekt-ID `zuegig` steht schon in `.firebaserc`.
 
 ### B3. Bauen und hochladen
 
@@ -172,14 +172,14 @@ npm run deploy:web
 
 Das baut die Web-Version nach `dist/` (`npx expo export --platform web --clear`, mit den Werten aus `.env.local` und `app.json`) und lädt sie hoch (`npx firebase-tools deploy --only hosting`). Am Ende zeigt die Konsole die Adresse. Für jedes Update genügt dieser eine Befehl. `--clear` sorgt dafür, dass Metro keine zwischengespeicherten Werte (z. B. eine alte Versionsnummer) übernimmt.
 
-Fragt die CLI beim ersten Mal nach einer Site-ID, `zuegig-xxxxx` eingeben. Firebase legt die Standard-Seite für neue Projekte seit Oktober 2026 nicht mehr automatisch an; mit aktivierter Authentication gibt es sie normalerweise schon.
+Fragt die CLI beim ersten Mal nach einer Site-ID, `zuegig` eingeben. Firebase legt die Standard-Seite für neue Projekte seit Oktober 2026 nicht mehr automatisch an; mit aktivierter Authentication gibt es sie normalerweise schon.
 
 Tipp: `npm run deploy:rules` veröffentlicht die Sicherheitsregeln aus `firebase/database.rules.json` direkt, ohne Kopieren in die Konsole.
 
 ### B4. Testen und teilen
 
 - Auf dem Handy und am Rechner öffnen, Profil anlegen, Gruppe starten, mit einem zweiten Gerät beitreten.
-- Einladungslinks haben die Form `https://zuegig-xxxxx.web.app/?g=CODE`.
+- Einladungslinks haben die Form `https://zuegig.web.app/?g=CODE`.
 - **Als App installieren** (seit 1.1.0): In Chrome auf Android zeigt die Startseite die Karte „Als App nutzen“ mit „Installieren“ (sonst Chrome-Menü → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“). Auf dem iPhone in Safari „Teilen“ (ab iOS 26 unter „…“) → „Zum Home-Bildschirm“ und „Als Web-App öffnen“ eingeschaltet lassen. Danach startet Zügig mit eigenem Symbol und ohne Browserleiste. Am Rechner bieten Chrome und Edge das Installieren ebenfalls an. Kommt in der App vom Home-Bildschirm unter iOS kein Standort, empfiehlt Zügig nach 15 Sekunden, die Seite in Safari zu öffnen; iOS fragt dort zuverlässiger nach.
 - Grenze: Im Browser wird der Standort nur geteilt, solange die Seite offen und das Display an ist, auch als installierte Web-App. Die App hält das Display während der Fahrt an, weist beim Start darauf hin und meldet, wenn die Seite zwischendurch im Hintergrund war.
 
@@ -257,7 +257,7 @@ Apple prüft genau, ob der Standort im Hintergrund zur Kernfunktion gehört. Ins
 
 > Zügig ist eine Live-Karte für Radgruppen. Während einer gemeinsamen Fahrt sehen sich die Mitglieder einer Gruppe gegenseitig auf der Karte, samt Tempo und Abstand. Damit das auch mit dem Handy in der Trikottasche funktioniert, teilt die App den Standort während der Fahrt im Hintergrund. Das Teilen endet, sobald der Nutzer die Gruppe verlässt. Es gibt keine Anmeldung.
 >
-> Zum Testen ohne zweites Gerät: auf der Startseite „Demo starten“ tippen. Fünf simulierte Mitfahrer fahren dann eine Runde. Für den Live-Modus „Gruppe starten“ und den Code auf einem zweiten Gerät oder unter https://zuegig-xxxxx.web.app eingeben.
+> Zum Testen ohne zweites Gerät: auf der Startseite „Demo starten“ tippen. Fünf simulierte Mitfahrer fahren dann eine Runde. Für den Live-Modus „Gruppe starten“ und den Code auf einem zweiten Gerät oder unter https://zuegig.web.app eingeben.
 
 Apple weist im Store-Eintrag selbst darauf hin, dass Hintergrund-Standort den Akku belastet. Ein kurzer Satz in der Beschreibung schadet trotzdem nicht (siehe Vorschlag in A4).
 
@@ -291,7 +291,7 @@ Die App lief bisher nur auf dem iPhone und im Browser. Vor dem Store-Release ein
 
 Auf Android läuft die Karte von `react-native-maps` über Google Maps. Dafür braucht die App einen API-Schlüssel, auch seit 1.3.0, wenn die Geoapify-Kacheln Googles eigene Karte ausblenden: Das Google Maps SDK bleibt der Kartenrahmen.
 
-1. [console.cloud.google.com](https://console.cloud.google.com) öffnen und das Projekt **zuegig-xxxxx** wählen (das Google-Cloud-Projekt hinter Firebase).
+1. [console.cloud.google.com](https://console.cloud.google.com) öffnen und das Projekt **zuegig** wählen (das Google-Cloud-Projekt hinter Firebase).
 2. **Abrechnung** aktivieren. Google verlangt ein Rechnungskonto, auch wenn die Karten in der App kostenlos sind: Kartenaufrufe über das Maps SDK in mobilen Apps kosten laut Preisliste 0 $.
 3. **APIs & Dienste → Bibliothek →** „Maps SDK for Android“ aktivieren.
 4. **APIs & Dienste → Anmeldedaten → Anmeldedaten erstellen → API-Schlüssel.**
