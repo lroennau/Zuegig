@@ -11,7 +11,7 @@ Wer im Zug sitzt, gibt die Zugnummer ein. Die App teilt die Position anonym, all
 - **Meldungen** für alle: Wagen überfüllt, Bordbistro leer, Toilette defekt, Verspätung/Störung, Klimaanlage, Sonstiges, optional mit Wagennummer und kurzem Hinweis. Gleiche Meldungen werden zusammengefasst, sie gelten 45 Minuten.
 - **Tacho** mit Tempo, Strecke und Fahrzeit
 - **Stillstandsmelder:** „Zug steht seit 14:03 Uhr“ nach einer Minute Stillstand, mit Abkürzung zur Verspätungsmeldung
-- **Zielwecker:** Ziel auf der Karte antippen, Radius wählen (500 m bis 10 km). Die App weckt per Mitteilung und Vibration, auch bei gesperrtem Display (Entwicklungs-Build).
+- **Zielwecker:** Ziel auf der Karte antippen, Radius wählen (500 m bis 10 km). Ab dem Radius klingelt der Wecker leise und wird lauter, je näher der Zug dem Ziel kommt, bis man ihn ausschaltet; dazu Mitteilung und Vibration. Klingelt auch mit Stummschalter, bei gesperrtem Display nur im Entwicklungs-Build.
 - **Reisetagebuch, nur auf dem Gerät:** Strecke auf der Karte, Datum, Dauer, Ø- und Höchsttempo, Stillstände. Stürzt die App ab, bleibt die Fahrt als „unterbrochen“ erhalten.
 - **Streckenabdeckung:** alle eigenen Fahrten auf einer Karte
 - **Demo-Modus ohne Server:** fünf Züge auf echten Strecken (ICE Berlin–München, Hamburg–Köln, Frankfurt–Stuttgart, Berlin–Hamburg, RE 1), mit Mitreisenden und Meldungen von Anfang an. Alle 20–40 Sekunden kommt eine neue Meldung dazu. Du fährst im ICE 1001 mit, der nach etwa vier Minuten an einem Signal hält.
@@ -50,7 +50,7 @@ src/
   sync/           TrainTransport: FirebaseTransport (live) und DemoTransport (Simulation)
   state/diary.tsx Reisetagebuch auf dem Gerät
   location/       Standort im Vorder- und Hintergrund (aus Windschatten)
-  alarm/          Mitteilung für den Zielwecker (App bzw. Browser)
+  alarm/          Mitteilung und Weckton für den Zielwecker (App bzw. Browser)
 firebase/database.rules.json   Sicherheitsregeln
 ```
 

@@ -57,6 +57,15 @@
           "color": "#0F766E"
         }
       ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "./plugins/withBackgroundAudio",
       "./plugins/withoutBackgroundFetch"
     ]
   }
