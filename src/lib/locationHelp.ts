@@ -6,7 +6,7 @@ export interface LocationHelpEnvironment {
   maxTouchPoints: number;
   /** Started from the home screen (installed web app). */
   standalone: boolean;
-  /** Address of the web version, e.g. zuegig-xxxxx.web.app */
+  /** Address of the web version, e.g. zuegig.web.app */
   host: string;
 }
 
