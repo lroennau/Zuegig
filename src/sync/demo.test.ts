@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TRIP } from '../config';
 import { haversine } from '../geo/geo';
-import { aggregateTrains } from '../lib/trains';
-import { DEMO_LINES, DEMO_TRAIN } from './demoData';
+import { aggregateTrains, locateTrains } from '../lib/trains';
+import { DEMO_LINES, DEMO_STRAYS, DEMO_TRAIN } from './demoData';
 import { DemoTrainSim } from './demoSim';
 import { DemoTransport, DEMO_SELF_ID } from './demoTransport';
 
@@ -53,7 +54,7 @@ describe('DemoTransport', () => {
     await demo.setTrain(DEMO_TRAIN);
     vi.advanceTimersByTime(1000);
     const { positions } = demo.positionsAt(Date.now());
-    const trains = aggregateTrains(positions, { now: Date.now(), maxAgeMs: 60_000, minRiders: 1, outlierM: 5000, myId: DEMO_SELF_ID });
+    const trains = aggregateTrains(positions, { now: Date.now(), maxAgeMs: 60_000, minRiders: 1, ...TRIP.locate, myId: DEMO_SELF_ID });
     expect(trains).toHaveLength(DEMO_LINES.length);
     expect(trains.find((t) => t.key === DEMO_TRAIN)?.mine).toBe(true);
 
@@ -67,5 +68,23 @@ describe('DemoTransport', () => {
     await demo.sendReport(DEMO_TRAIN, { category: 'wc', coach: '3', note: null });
     expect(reports).toBeGreaterThan(initial + 1);
     await demo.disconnect();
+  });
+});
+
+describe('DemoTransport and the train locator', () => {
+  it('leaves out devices that report a train they are not on', () => {
+    const demo = new DemoTransport();
+    const now = Date.now();
+    const { positions } = demo.positionsAt(now);
+    const located = locateTrains(positions, { now, maxAgeMs: 60_000, ...TRIP.locate });
+    for (const stray of DEMO_STRAYS) {
+      const t = located.find((l) => l.key === stray.train)!;
+      expect(t.reporting).toBe(t.riders + 1);
+    }
+    // Every train's riders fit in one train length around its position.
+    for (const t of located) {
+      const own = positions.filter((p) => p.train === t.key && haversine(p.fix, t) <= TRIP.locate.trainLengthM);
+      expect(own.length).toBeGreaterThanOrEqual(t.riders);
+    }
   });
 });

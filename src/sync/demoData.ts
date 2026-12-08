@@ -146,6 +146,16 @@ export const DEMO_LINES: DemoLine[] = [
   },
 ];
 
+/**
+ * Devices that report a train number but are not on that train (typo, app forgotten on): they
+ * ride the same line somewhere else (`offsetS` seconds ahead in the timetable). The train locator
+ * must leave them out – the followed-trains list shows them as "passen nicht dazu".
+ */
+export const DEMO_STRAYS: { train: string; offsetS: number }[] = [
+  { train: 'ICE578', offsetS: 1_500 },
+  { train: 'ICE73', offsetS: 2_400 },
+];
+
 export type DemoReportSeed = { category: ReportCategory; coach?: string; note?: string; ageMin: number };
 
 /** Reports that are already there when the demo starts. */

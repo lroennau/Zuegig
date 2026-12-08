@@ -42,12 +42,26 @@ Neu bzw. anders: statt Gruppen per Code **Züge per Zugnummer**, statt Profil un
 1. **Verbinden:** `transport.connect()` meldet anonym an und abonniert `positions` (alle Züge). `setTrain(ZUG)` legt fest, unter welcher Zugnummer meine Position steht, und registriert `onDisconnect` zum Löschen.
 2. **GPS** wie bei Windschatten (`useOwnLocation`); im Demo-Modus kommt meine Position aus der Simulation (`DemoTransport.subscribeOwnFixes`).
 3. **Pro Fix:** senden (höchstens alle 5 s, im Stand alle 30 s), ins Tagebuch (`lib/trip.ts`: Punkte ab 40 m Abstand, GPS-Sprünge > 500 km/h und Fixes mit > 100 m Ungenauigkeit fallen weg), Stillstand prüfen, Zielwecker prüfen.
-4. **Einmal pro Sekunde:** `aggregateTrains` (`lib/trains.ts`) fasst alle Positionen der letzten 5 Minuten je Zug zusammen: Median der Positionen, Geräte weiter als 5 km davon fallen als Ausreißer weg, Median-Tempo. `fellowRiders` zählt die anderen Geräte in meinem Zug.
+4. **Einmal pro Sekunde:** `locateTrains` (`lib/trains.ts`) bestimmt aus allen Positionen der letzten 5 Minuten je Zugnummer die Zugposition (siehe „Zugposition“). Auf die Karte kommen Züge mit mindestens so vielen Mitreisenden, wie in der Einstellung gewählt (mein eigener Zug immer). `fellowRiders` zählt die anderen Geräte in meinem Zug.
 5. **Meldungen:** `watchReports(ZUG)` fragt die Meldungen der letzten 45 Minuten ab (`orderByChild('ts')`). `groupReports` fasst gleiche Kategorie + Wagen zusammen und zählt verschiedene Autoren. Pro Gerät, Kategorie und Wagen ist alle 5 Minuten eine Meldung möglich. Beim Öffnen löscht die App bis zu 50 Meldungen, die älter als 24 Stunden sind.
 6. **Sicherung:** Alle 30 s speichert die App den Stand der Fahrt auf dem Gerät. Wird sie beendet, ohne dass die Fahrt endet, erscheint die Fahrt beim nächsten Start als „unterbrochen“ im Tagebuch.
 7. **Ende:** „Im Tagebuch speichern“ oder „Nicht speichern“. Die Position wird in Firebase gelöscht.
 
 Alle Stellschrauben stehen in `src/config.ts` (`TRIP`).
+
+## Zugposition (`lib/trains.ts`)
+
+Als Mitreisende eines Zugs zählen nur Geräte, die plausibel im selben Zug sitzen:
+
+1. **Gleicher Zeitpunkt:** Fahrende Geräte werden entlang ihres Kurses auf den Zeitpunkt der neuesten Position vorgerechnet (höchstens 60 s). Bei 250 km/h liegen zwischen zwei Updates im 5-Sekunden-Takt sonst 350 m.
+2. **Gleiche Richtung:** Ein Gerät fährt, wenn es mindestens 3 m/s und einen Kurs meldet. Fahrende Geräte gehören zusammen, wenn ihr Kurs höchstens 60° von der Fahrtrichtung abweicht. Stehende Geräte und Geräte ohne Kurs passen zu jeder Richtung (ein stehender Zug hat keinen Kurs).
+3. **Eine Zuglänge:** Entlang der Fahrtrichtung liegen alle höchstens 400 m (Doppel-ICE) auseinander, quer dazu höchstens 50 m von der Mittellinie (GPS-Streuung). Bei stehenden Zügen ergibt sich die Richtung aus der Lage der Geräte.
+
+Die größte solche Gruppe ist der Zug, seine Position ist ihre Mitte, das Tempo ihr Median. Geräte außerhalb (Tippfehler bei der Zugnummer, Gegenzug, App am Bahnsteig vergessen) zählen nicht. Die Werte stehen in `TRIP.locate`.
+
+## Züge verfolgen (`components/WatchPanel.tsx`, `state/watch.tsx`)
+
+Auf der Live-Karte (und während der Fahrt über den Stern-Knopf) sucht man Züge per Zugnummer und verfolgt bis zu 10 gleichzeitig. Sobald mindestens einer verfolgt wird, zeigt die Karte nur noch diese und den eigenen Zug. Die Liste zeigt pro Zug Mitreisende, Tempo und Alter der Position oder warum er fehlt („Teilt gerade niemand“, „Zu wenige Mitreisende“). Die Einstellung „Anzeigen ab 1/2/3/5 Mitreisenden“ gilt für alle Züge auf der Karte. Liste und Einstellung liegen nur auf dem Gerät (`zuegig.watch.v1`). Die Datenbankregeln ändern sich nicht: `positions` war schon vollständig lesbar.
 
 ## Stillstandsmelder (`lib/standstill.ts`)
 
@@ -61,7 +75,7 @@ Das Ziel wird auf der Karte angetippt (keine Bahnhofssuche, kein Geocoding-Diens
 
 - `demoData.ts`: fünf fiktive Züge auf echten Korridoren (grobe Verläufe aus wenigen Punkten), Halte mit Haltezeit, Startmeldungen und ein Vorrat für neue Meldungen.
 - `demoSim.ts`: fährt jeden Zug mit 0,5 m/s² Beschleunigung, Höchsttempo und Bremsen von Halt zu Halt, dann zurück. Rein und deterministisch, die Tests prüfen Verlauf und Tempo.
-- `demoTransport.ts`: Geräte im Zug (bis ±100 m gestreut), die nach 3–15 Minuten aus- und neue einsteigen; alle 20–40 s eine neue Meldung, zur Hälfte in meinem Zug. Mein Zug ICE 1001 startet so, dass er nach etwa 4 Minuten 2,5 Minuten an einem Signal hält (Stillstandsmelder ausprobieren).
+- `demoTransport.ts`: Geräte im Zug (bis ±100 m entlang des Zugs gestreut, dazu je ein Gerät mit falscher Zugnummer im ICE 578 und ICE 73, das die Zugerkennung aussortiert), die nach 3–15 Minuten aus- und neue einsteigen; alle 20–40 s eine neue Meldung, zur Hälfte in meinem Zug. Mein Zug ICE 1001 startet so, dass er nach etwa 4 Minuten 2,5 Minuten an einem Signal hält (Stillstandsmelder ausprobieren).
 
 ## Sicherheit und Datenschutz
 

@@ -6,6 +6,8 @@ export type MapTrain = LatLon & {
   label: string;
   riders: number;
   mine: boolean;
+  /** A train I follow. */
+  watched: boolean;
   selected: boolean;
   /** No fresh report for a while. */
   stale: boolean;

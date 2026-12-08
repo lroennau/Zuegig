@@ -36,5 +36,5 @@ export const LEGAL_SETTINGS = {
   webMapProvider:
     'Geoapify (KEPTAGO LTD, Paphos, Zypern) über den EU-Zugang api-eu.geoapify.com; Server in Rechenzentren in der EU',
   /** Date of the current privacy policy text. */
-  updated: '7. Dezember 2026',
+  updated: '8. Dezember 2026',
 };

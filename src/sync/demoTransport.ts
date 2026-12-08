@@ -1,7 +1,7 @@
 import { fromLocal } from '../geo/geo';
 import { cleanReportInput } from '../lib/reports';
 import type { Fix, ReportInput, RiderPosition, StatusReport } from '../types';
-import { DEMO_INITIAL_REPORTS, DEMO_LINES, DEMO_REPORT_POOL, DEMO_TRAIN, type DemoReportSeed } from './demoData';
+import { DEMO_INITIAL_REPORTS, DEMO_LINES, DEMO_REPORT_POOL, DEMO_STRAYS, DEMO_TRAIN, type DemoReportSeed } from './demoData';
 import { DemoTrainSim } from './demoSim';
 import type { TrainTransport, TransportHandlers } from './types';
 
@@ -12,13 +12,14 @@ const REPORT_MAX_MS = 40_000;
 /** Share of new reports that concern my own train. */
 const OWN_TRAIN_SHARE = 0.5;
 
-type Rider = { id: string; train: string; dx: number; dy: number; joinedAt: number; leavesAt: number };
+type Rider = { id: string; train: string; along: number; side: number; joinedAt: number; leavesAt: number; offsetS?: number };
 
 /**
  * Simulated trains, devices on board and status reports – no backend needed.
  *
  * - Five trains on real corridors move along their lines (stops included).
- * - Each train has a few simulated devices; they come and go now and then.
+ * - Each train has a few simulated devices; they come and go now and then. A few devices report
+ *   a train they are not on (`DEMO_STRAYS`), so the train locator has something to filter out.
  * - Every train starts with some reports, and new ones keep coming in (half of them on my train).
  * - My own position comes from here too (`subscribeOwnFixes`): I ride on ICE 1001, which soon
  *   stops at a signal – enough to try the standstill detector, the diary and the alarm.
@@ -45,6 +46,9 @@ export class DemoTransport implements TrainTransport {
       const count = line.train === DEMO_TRAIN ? line.riders - 1 : line.riders; // I am one of them
       for (let i = 0; i < count; i++) this.riders.push(this.newRider(line.train, now, true));
       for (const seed of DEMO_INITIAL_REPORTS[line.train] ?? []) this.reports.push(this.reportFrom(line.train, seed, now));
+    }
+    for (const stray of DEMO_STRAYS) {
+      this.riders.push({ id: `demo-stray-${++this.seq}`, train: stray.train, along: 0, side: 0, joinedAt: now, leavesAt: Infinity, offsetS: stray.offsetS });
     }
   }
 
@@ -105,8 +109,10 @@ export class DemoTransport implements TrainTransport {
     const positions: RiderPosition[] = [];
     for (const r of this.riders) {
       if (now < r.joinedAt || now >= r.leavesAt) continue;
-      const s = states.get(r.train)!;
-      const pos = fromLocal(s.pos, r.dx, r.dy);
+      const s = r.offsetS ? this.sims.get(r.train)!.at(tS + r.offsetS) : states.get(r.train)!;
+      // Seat along the train (in its direction of travel) plus a little sideways GPS scatter.
+      const h = (s.heading * Math.PI) / 180;
+      const pos = fromLocal(s.pos, r.along * Math.sin(h) + r.side * Math.cos(h), r.along * Math.cos(h) - r.side * Math.sin(h));
       positions.push({ id: r.id, train: r.train, fix: { ...pos, t: now, speed: s.speed, heading: s.heading, accuracy: 15 } });
     }
     const mine = states.get(DEMO_TRAIN)!;
@@ -158,12 +164,11 @@ export class DemoTransport implements TrainTransport {
 
   private newRider(train: string, now: number, initial: boolean): Rider {
     // Devices sit somewhere in the train (up to ~200 m long) with a little GPS scatter.
-    const along = (this.random() - 0.5) * 200;
     return {
       id: `demo-${train}-${++this.seq}`,
       train,
-      dx: along * 0.7 + (this.random() - 0.5) * 20,
-      dy: along * 0.7 + (this.random() - 0.5) * 20,
+      along: (this.random() - 0.5) * 200,
+      side: (this.random() - 0.5) * 30,
       joinedAt: initial ? now : now + Math.floor(this.random() * 60_000),
       leavesAt: now + (3 + this.random() * 12) * 60_000,
     };

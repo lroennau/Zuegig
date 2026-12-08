@@ -85,29 +85,29 @@ export default function TrainMap({
 }
 
 function TrainMarker({ train, onPress }: { train: MapTrain; onPress?: (key: string) => void }) {
-  const { label, riders, mine, selected, stale } = train;
-  const icon = useMemo(() => trainIcon({ label, riders, mine, selected, stale }), [label, riders, mine, selected, stale]);
+  const { label, riders, mine, watched, selected, stale } = train;
+  const icon = useMemo(() => trainIcon({ label, riders, mine, watched, selected, stale }), [label, riders, mine, watched, selected, stale]);
   return (
     <Marker
       position={[train.lat, train.lon]}
       icon={icon}
       title={label}
       keyboard={false}
-      zIndexOffset={mine ? 1000 : selected ? 800 : 500}
+      zIndexOffset={mine ? 1000 : selected ? 800 : watched ? 700 : 500}
       eventHandlers={onPress ? { click: () => onPress(train.key) } : undefined}
     />
   );
 }
 
 /** Marker HTML. The label comes from a validated train key; it is escaped anyway. */
-function trainIcon(t: Pick<MapTrain, 'label' | 'riders' | 'mine' | 'selected' | 'stale'>): L.DivIcon {
-  const bg = t.mine ? colors.self : colors.primary;
+function trainIcon(t: Pick<MapTrain, 'label' | 'riders' | 'mine' | 'watched' | 'selected' | 'stale'>): L.DivIcon {
+  const bg = t.mine ? colors.self : t.watched ? colors.watched : colors.primary;
   const ring = t.selected ? `box-shadow:0 0 0 3px ${colors.text},0 2px 6px rgba(0,0,0,.35);` : 'box-shadow:0 2px 6px rgba(0,0,0,.35);';
   const html =
     `<div style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transform:translate(-50%,${t.mine ? '-150%' : '-50%'});` +
     `background:${bg};color:#fff;border:2px solid #fff;border-radius:999px;padding:3px 9px 3px 7px;${ring}` +
     `opacity:${t.stale ? 0.5 : 1};font:800 13px system-ui,-apple-system,sans-serif">` +
-    `<span style="font-size:14px">🚆</span>${escapeHtml(t.label)}` +
+    `<span style="font-size:14px">${t.watched && !t.mine ? '★' : '🚆'}</span>${escapeHtml(t.label)}` +
     `<span style="font-weight:700;opacity:.85;font-size:11px">· ${t.riders}</span></div>`;
   return L.divIcon({ html, className: 'zg-train', iconSize: [0, 0], iconAnchor: [0, 0] });
 }
