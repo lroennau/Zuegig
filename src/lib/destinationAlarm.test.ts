@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromLocal } from '../geo/geo';
 import { ORIGIN } from '../geo/testUtils';
-import { ALARM_MIN_VOLUME, alarmVolume, checkAlarm } from './destinationAlarm';
+import { ALARM_FULL_VOLUME_M, ALARM_MIN_VOLUME, alarmVolume, checkAlarm } from './destinationAlarm';
 
 describe('checkAlarm', () => {
   const alarm = { destination: ORIGIN, radiusM: 2000, triggered: false, silenced: false };
@@ -24,12 +24,21 @@ describe('checkAlarm', () => {
 });
 
 describe('alarmVolume', () => {
-  it('is silent outside, quiet at the edge and loud near the destination', () => {
-    expect(alarmVolume(2001, 2000)).toBe(0);
-    expect(alarmVolume(2000, 2000)).toBeCloseTo(ALARM_MIN_VOLUME);
-    expect(alarmVolume(1200, 2000)).toBeCloseTo(ALARM_MIN_VOLUME + (1 - ALARM_MIN_VOLUME) * 0.5);
-    expect(alarmVolume(400, 2000)).toBe(1);
-    expect(alarmVolume(0, 2000)).toBe(1);
+  it('is silent outside, barely audible at the edge and full only at the destination', () => {
+    expect(alarmVolume(10_001, 10_000)).toBe(0);
+    expect(alarmVolume(10_000, 10_000)).toBeCloseTo(ALARM_MIN_VOLUME);
+    // halfway: halfway in decibels, still quiet
+    expect(alarmVolume(5050, 10_000)).toBeCloseTo(Math.sqrt(ALARM_MIN_VOLUME));
+    expect(alarmVolume(2000, 10_000)).toBeLessThan(0.5);
+    expect(alarmVolume(1000, 10_000)).toBeLessThan(1);
+    expect(alarmVolume(ALARM_FULL_VOLUME_M, 10_000)).toBe(1);
+    expect(alarmVolume(0, 10_000)).toBe(1);
+  });
+
+  it('works for the smallest radius', () => {
+    expect(alarmVolume(500, 500)).toBeCloseTo(ALARM_MIN_VOLUME);
+    expect(alarmVolume(300, 500)).toBeLessThan(0.2);
+    expect(alarmVolume(50, 500)).toBe(1);
   });
 
   it('grows steadily while approaching', () => {

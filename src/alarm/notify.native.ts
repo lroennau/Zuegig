@@ -1,13 +1,13 @@
 import * as Notifications from 'expo-notifications';
-import { Vibration } from 'react-native';
 
-// Show the alarm as a banner with sound even while the app is open.
+// Show the alarm as a banner even while the app is open. Silent: the alarm sound
+// (alarm/sound.ts) starts quietly and gets louder – a notification sound would start loud.
 try {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
       shouldShowList: true,
-      shouldPlaySound: true,
+      shouldPlaySound: false,
       shouldSetBadge: false,
     }),
   });
@@ -27,11 +27,10 @@ export async function prepareAlarmNotifications(): Promise<boolean> {
   }
 }
 
-/** Rings the alarm: local notification (also in the background) plus vibration. */
+/** Shows the alarm as a silent local notification (also in the background). */
 export async function ringAlarm(title: string, body: string): Promise<void> {
-  Vibration.vibrate([0, 600, 300, 600, 300, 600]);
   try {
-    await Notifications.scheduleNotificationAsync({ content: { title, body, sound: true }, trigger: null });
+    await Notifications.scheduleNotificationAsync({ content: { title, body, sound: false }, trigger: null });
   } catch (e) {
     console.warn('[zuegig] alarm notification', e);
   }

@@ -27,19 +27,22 @@ export type AlarmCheck = {
 /** Below this speed no arrival time is estimated (standing or creeping). */
 const MIN_ETA_SPEED = 2;
 
-/** Volume right at the edge of the radius: quiet, but audible. */
-export const ALARM_MIN_VOLUME = 0.15;
-/** Full volume is reached after this share of the way from the edge to the destination. */
-const FULL_VOLUME_AT = 0.8;
+/** Volume right at the edge of the radius: barely audible (about −34 dB). */
+export const ALARM_MIN_VOLUME = 0.02;
+/** Counts as "at the destination" (the picked point is rarely exactly where the train stops). */
+export const ALARM_FULL_VOLUME_M = 100;
 
 /**
- * Sound volume for a distance: silent outside the radius, quiet at its edge, growing
- * linearly to full volume at 20 % of the radius (e.g. 400 m before the destination for 2 km).
+ * Sound volume for a distance: silent outside the radius, barely audible at its edge, full
+ * at the destination. In between it grows evenly in decibels, so every kilometre closer
+ * sounds like the same step louder – a linear volume would sound loud almost from the start.
  */
 export function alarmVolume(distanceM: number, radiusM: number): number {
   if (!(radiusM > 0) || distanceM > radiusM) return 0;
-  const progress = Math.min(1, Math.max(0, (1 - distanceM / radiusM) / FULL_VOLUME_AT));
-  return ALARM_MIN_VOLUME + (1 - ALARM_MIN_VOLUME) * progress;
+  const span = radiusM - ALARM_FULL_VOLUME_M;
+  if (span <= 0 || distanceM <= ALARM_FULL_VOLUME_M) return 1;
+  const remaining = (distanceM - ALARM_FULL_VOLUME_M) / span; // 1 at the edge … 0 at the destination
+  return Math.pow(ALARM_MIN_VOLUME, remaining);
 }
 
 /**
