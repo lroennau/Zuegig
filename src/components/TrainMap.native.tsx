@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Directory, Paths } from 'expo-file-system';
 import { Linking, Platform, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import MapView, { Circle, Marker, Polyline, UrlTile } from 'react-native-maps';
-import { APP_TILE_URL, TILE_ATTRIBUTION } from '../config';
+import { APP_TILE_URL, RAILWAY_ATTRIBUTION, RAILWAY_TILE_URL, TILE_ATTRIBUTION } from '../config';
 import { parseAttribution } from '../lib/attribution';
 import { TILE_MAX_AGE_MS } from '../lib/tileCache';
 import { colors } from '../theme';
 import type { LatLon } from '../types';
-import { cameraTarget, spanForZoom, toRegion } from './camera';
+import { cameraTarget, spanForZoom, tipPlacement, toRegion } from './camera';
 import type { MapTrain, TrainMapProps } from './TrainMap.types';
 
 /** iOS: Apple Maps (no API key needed). Android: Google Maps. Web: TrainMap.tsx (Leaflet). */
@@ -18,6 +18,7 @@ export default function TrainMap({
   tracks = [],
   stops = [],
   destination = null,
+  railways = false,
   camera,
   fitBounds = null,
   cameraNonce,
@@ -91,9 +92,19 @@ export default function TrainMap({
             urlTemplate={APP_TILE_URL}
             maximumZ={19}
             shouldReplaceMapContent
-            tileCachePath={tileCachePath()}
+            tileCachePath={tileCachePath('map-tiles')}
             tileCacheMaxAge={TILE_MAX_AGE_MS / 1000}
             zIndex={-1}
+          />
+        ) : null}
+        {railways ? (
+          <UrlTile
+            urlTemplate={RAILWAY_TILE_URL}
+            maximumZ={19}
+            opacity={0.85}
+            tileCachePath={tileCachePath('rail-tiles')}
+            tileCacheMaxAge={TILE_MAX_AGE_MS / 1000}
+            zIndex={0}
           />
         ) : null}
         {tracks.map((track, i) =>
@@ -131,68 +142,86 @@ export default function TrainMap({
           </Marker>
         ) : null}
       </MapView>
-      {APP_TILE_URL ? <Attribution bottom={insets.bottom} /> : null}
+      {APP_TILE_URL || railways ? <Attribution bottom={insets.bottom} railways={railways} /> : null}
     </View>
   );
 }
 
+/** Size of the speech-bubble tail under the badge's lower left corner; its tip is the train's position. */
+const TAIL_W = 10;
+const TAIL_H = 12;
+
 function TrainMarker({ train, onPress }: { train: MapTrain; onPress?: (key: string) => void }) {
   // Custom marker views are rendered to a bitmap: re-render only for a moment after the look changed.
-  const look = `${train.label}|${train.riders}|${train.mine}|${train.watched}|${train.selected}|${train.stale}`;
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const look = `${train.label}|${train.riders}|${train.mine}|${train.watched}|${train.selected}|${train.stale}|${size?.width}x${size?.height}`;
   const [settledLook, setSettledLook] = useState<string | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => setSettledLook(look), 1500);
     return () => clearTimeout(timer);
   }, [look]);
 
+  const bg = train.mine ? colors.self : train.watched ? colors.watched : colors.primary;
+  // The tip sits at the view's lower left corner. Apple Maps centres the view on the coordinate
+  // (move it with centerOffset), Google Maps uses the anchor fraction.
+  const { centerOffset, anchor } = tipPlacement(size);
   return (
     <Marker
       coordinate={toLatLng(train)}
-      // My own train sits above my position dot, so the dot stays visible.
-      anchor={{ x: 0.5, y: train.mine ? 1.5 : 0.5 }}
+      anchor={anchor}
+      centerOffset={centerOffset}
       tracksViewChanges={settledLook !== look}
       zIndex={train.mine ? 100 : train.selected ? 80 : train.watched ? 60 : 10}
       onPress={onPress ? () => onPress(train.key) : undefined}
     >
       <View
-        style={[
-          styles.badge,
-          { backgroundColor: train.mine ? colors.self : train.watched ? colors.watched : colors.primary, opacity: train.stale ? 0.5 : 1 },
-          train.selected && styles.badgeSelected,
-        ]}
+        style={{ opacity: train.stale ? 0.5 : 1, alignItems: 'flex-start' }}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          if (!size || Math.abs(size.width - width) > 0.5 || Math.abs(size.height - height) > 0.5) setSize({ width, height });
+        }}
       >
-        <Text style={styles.badgeText}>
-          {train.watched && !train.mine ? '★' : '🚆'} {train.label} <Text style={styles.badgeCount}>· {train.riders}</Text>
-        </Text>
+        <View style={[styles.badge, { backgroundColor: bg }, train.selected && styles.badgeSelected]}>
+          <Text style={styles.badgeText}>
+            {train.watched && !train.mine ? '★' : '🚆'} {train.label} <Text style={styles.badgeCount}>· {train.riders}</Text>
+          </Text>
+        </View>
+        <View style={[styles.tail, { borderTopColor: bg }]} />
       </View>
     </Marker>
   );
 }
 
-let cachePath: string | undefined;
+const cachePaths = new Map<string, string>();
 
 /** Tiles are kept on the device for 30 days (cache folder – the system may clear it when space runs low). */
-function tileCachePath(): string | undefined {
-  if (cachePath === undefined) {
+function tileCachePath(folder: string): string | undefined {
+  let path = cachePaths.get(folder);
+  if (path === undefined) {
     try {
-      const dir = new Directory(Paths.cache, 'map-tiles');
+      const dir = new Directory(Paths.cache, folder);
       dir.create({ intermediates: true, idempotent: true });
-      cachePath = dir.uri;
+      path = dir.uri;
     } catch {
-      cachePath = '';
+      path = '';
     }
+    cachePaths.set(folder, path);
   }
-  return cachePath || undefined;
+  return path || undefined;
 }
 
-const ATTRIBUTION = parseAttribution(TILE_ATTRIBUTION);
+const BASE_ATTRIBUTION = APP_TILE_URL ? parseAttribution(TILE_ATTRIBUTION) : [];
+const RAIL_ATTRIBUTION = parseAttribution(RAILWAY_ATTRIBUTION);
 
-/** Required credit for the tile provider and OpenStreetMap, with tappable links. */
-function Attribution({ bottom }: { bottom: number }) {
+/** Required credit for the tile providers and OpenStreetMap, with tappable links. */
+function Attribution({ bottom, railways }: { bottom: number; railways: boolean }) {
+  const parts = railways
+    ? [...BASE_ATTRIBUTION, ...(BASE_ATTRIBUTION.length ? [{ text: ' · ' }] : []), ...RAIL_ATTRIBUTION]
+    : BASE_ATTRIBUTION;
   return (
     <View style={[styles.attribution, { bottom: bottom + 4 }]}>
       <Text style={styles.attributionText}>
-        {ATTRIBUTION.map((part, index) =>
+        {parts.map((part, index) =>
           part.href ? (
             <Text key={index} style={styles.attributionLink} onPress={() => void Linking.openURL(part.href!)}>
               {part.text}
@@ -227,6 +256,7 @@ const styles = StyleSheet.create({
   flag: { fontSize: 26 },
   badge: {
     borderRadius: 999,
+    borderBottomLeftRadius: 4,
     borderWidth: 2,
     borderColor: '#FFFFFF',
     paddingHorizontal: 8,
@@ -238,6 +268,16 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   badgeSelected: { borderColor: colors.text, borderWidth: 3 },
+  // Right triangle with a vertical left edge: its lower left corner is the tip. It overlaps the badge's
+  // bottom border by 2 px so badge and tail read as one shape.
+  tail: {
+    width: 0,
+    height: 0,
+    marginTop: -2,
+    borderTopWidth: TAIL_H,
+    borderRightWidth: TAIL_W,
+    borderRightColor: 'transparent',
+  },
   badgeText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   badgeCount: { fontWeight: '700', fontSize: 11 },
 });

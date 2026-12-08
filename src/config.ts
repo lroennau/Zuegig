@@ -26,6 +26,14 @@ export const TILE_ATTRIBUTION =
   process.env.EXPO_PUBLIC_TILE_ATTRIBUTION ||
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende';
 
+/**
+ * Railway overlay (OpenRailwayMap, transparent tiles drawn over the base map). Free for small,
+ * public, non-commercial apps; the credit must stay visible. See wiki.openstreetmap.org/wiki/OpenRailwayMap/API.
+ */
+export const RAILWAY_TILE_URL = 'https://tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png';
+export const RAILWAY_ATTRIBUTION =
+  'Gleise: <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC-BY-SA 2.0), Daten &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende';
+
 /** Tuning knobs – explained in docs/ARCHITEKTUR.md. */
 export const TRIP = {
   /** How often my position is sent while riding. */

@@ -7,6 +7,9 @@
 - **Neue Zugposition:** Es zählen nur Mitreisende, die in dieselbe Richtung fahren (±60°) und höchstens eine Zuglänge (400 m) auseinanderliegen; ältere Positionen werden vorgerechnet. Die Position ist die Mitte dieser Gruppe (vorher Median aller Geräte mit 5 km Ausreißergrenze).
 - Demo: Geräte sitzen entlang des Zugs, je ein Gerät mit falscher Zugnummer im ICE 578 und ICE 73.
 - Datenschutzerklärung: verfolgte Züge und Einstellung in „Speicherung auf deinem Gerät“.
+- **Demo-Züge fahren auf echten Bahnstrecken:** Verläufe aus den Natural-Earth-Eisenbahnlinien (gemeinfrei), zwischen den Halten über das Streckennetz geroutet und auf 40 m vereinfacht (`scripts/build-demo-tracks.py` → `src/sync/demoTracks.ts`).
+- **Bahnstrecken auf der Karte:** OpenRailwayMap-Overlay auf der Live-Karte, per Knopf ein- und ausblendbar (Einstellung bleibt auf dem Gerät), mit Quellenangabe. Datenschutzerklärung ergänzt.
+- **Zugsymbol mit Spitze:** Das Zugschild hat unten links eine kleine Spitze, die genau auf die Position des Zugs zeigt (vorher saß das Schild mittig darauf, der eigene Zug darüber).
 
 ## 1.0.0 – 7. Dezember 2026
 

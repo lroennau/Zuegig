@@ -73,9 +73,9 @@ Das Ziel wird auf der Karte angetippt (keine Bahnhofssuche, kein Geocoding-Diens
 
 ## Demo-Modus (`sync/demo*.ts`)
 
-- `demoData.ts`: fünf fiktive Züge auf echten Korridoren (grobe Verläufe aus wenigen Punkten), Halte mit Haltezeit, Startmeldungen und ein Vorrat für neue Meldungen.
+- `demoData.ts`: fünf fiktive Züge auf echten Bahnstrecken, Halte mit Haltezeit, Startmeldungen und ein Vorrat für neue Meldungen. Die Verläufe stehen als Encoded Polylines in `demoTracks.ts`, erzeugt von `scripts/build-demo-tracks.py` aus den Natural-Earth-Eisenbahnlinien 1:10 Mio. (gemeinfrei): Halte werden auf das Netz gelegt, dazwischen kürzester Weg über die Gleise, vereinfacht auf 40 m. Neue Linie oder neuer Halt: Station im Skript und in `demoData.ts` in gleicher Reihenfolge eintragen, Skript laufen lassen.
 - `demoSim.ts`: fährt jeden Zug mit 0,5 m/s² Beschleunigung, Höchsttempo und Bremsen von Halt zu Halt, dann zurück. Rein und deterministisch, die Tests prüfen Verlauf und Tempo.
-- `demoTransport.ts`: Geräte im Zug (bis ±100 m entlang des Zugs gestreut, dazu je ein Gerät mit falscher Zugnummer im ICE 578 und ICE 73, das die Zugerkennung aussortiert), die nach 3–15 Minuten aus- und neue einsteigen; alle 20–40 s eine neue Meldung, zur Hälfte in meinem Zug. Mein Zug ICE 1001 startet so, dass er nach etwa 4 Minuten 2,5 Minuten an einem Signal hält (Stillstandsmelder ausprobieren).
+- `demoTransport.ts`: Geräte im Zug (bis ±100 m entlang des Zugs gestreut, dazu je ein Gerät mit falscher Zugnummer im ICE 578 und ICE 73, das die Zugerkennung aussortiert), die nach 3–15 Minuten aus- und neue einsteigen; alle 20–40 s eine neue Meldung, zur Hälfte in meinem Zug. Mein Zug ICE 1001 startet so, dass er nach gut 3 Minuten 2,5 Minuten an einem Signal hält (Stillstandsmelder ausprobieren).
 
 ## Sicherheit und Datenschutz
 
@@ -85,3 +85,8 @@ Das Ziel wird auf der Karte angetippt (keine Bahnhofssuche, kein Geocoding-Diens
 - Das Reisetagebuch verlässt das Gerät nie.
 
 Grenzen fürs Erste: Jeder angemeldete Client kann `positions` vollständig lesen (nötig für die Live-Karte), einzelne Positionen sind also technisch sichtbar, wenn auch ohne Namen. Wer Missbrauch verhindern will, braucht später eine Cloud Function, die nur zusammengefasste Züge veröffentlicht (siehe Roadmap).
+
+## Karte: Bahnstrecken und Zugsymbol
+
+- **Bahnstrecken:** Auf der Live-Karte liegt optional die Ebene „standard“ von OpenRailwayMap (`RAILWAY_TILE_URL` in `config.ts`, transparente Kacheln über der Grundkarte, Apps mit eigenem Kachel-Cache `rail-tiles`). Knopf auf der Karte, Einstellung in AsyncStorage (`useRailwayLayer`). Nutzung laut OpenRailwayMap-API-Regeln frei für kleine, öffentliche, kostenlose Apps ohne Anmeldung; Quellenangabe „OpenRailwayMap (CC-BY-SA 2.0), Daten © OpenStreetMap“ muss sichtbar bleiben. Bei vielen Nutzern eigenen Cache/Server vorsehen.
+- **Zugsymbol:** Schild mit Spitze unten links; die Spitze ist der Ankerpunkt. Apple Maps zentriert Marker-Views und verschiebt sie mit `centerOffset`, Google Maps nutzt `anchor` – beides berechnet `tipPlacement` (`components/camera.ts`) aus der gemessenen Größe. Web: `divIcon` mit Anker 0/0, das HTML wird um Höhe + Spitze nach oben geschoben.

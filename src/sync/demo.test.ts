@@ -6,6 +6,19 @@ import { DEMO_LINES, DEMO_STRAYS, DEMO_TRAIN } from './demoData';
 import { DemoTrainSim } from './demoSim';
 import { DemoTransport, DEMO_SELF_ID } from './demoTransport';
 
+describe('demo tracks', () => {
+  it('follow the railway with many points and stops in travel order', () => {
+    for (const line of DEMO_LINES) {
+      expect(line.path.length).toBeGreaterThan(50);
+      expect(line.stops[0].at).toBe(0);
+      expect(line.stops[line.stops.length - 1].at).toBe(line.path.length - 1);
+      for (let i = 1; i < line.stops.length; i++) expect(line.stops[i].at).toBeGreaterThan(line.stops[i - 1].at);
+      // Simplified to 40 m, so straight sections may be long – but no jumps across the country.
+      for (let i = 1; i < line.path.length; i++) expect(haversine(line.path[i - 1], line.path[i])).toBeLessThan(10_000);
+    }
+  });
+});
+
 describe('DemoTrainSim', () => {
   it('moves along the line, stops and comes back', () => {
     for (const line of DEMO_LINES) {
