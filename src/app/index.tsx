@@ -113,8 +113,11 @@ export default function StartScreen() {
         </View>
 
         <View style={[styles.card, shadow]}>
-          <Text style={styles.cardTitle}>Live-Karte</Text>
-          <Text style={styles.cardText}>Alle Züge, die gerade jemand mit Zügig teilt, und ihre Meldungen – ohne selbst mitzufahren.</Text>
+          <Text style={styles.cardTitle}>Live-Karte und Zugsuche</Text>
+          <Text style={styles.cardText}>
+            Alle Züge, die gerade jemand mit Zügig teilt, und ihre Meldungen – ohne selbst mitzufahren. Suche bis zu 10 Züge, um nur diese zu
+            verfolgen.
+          </Text>
           <Button
             title="Karte öffnen"
             icon="map"

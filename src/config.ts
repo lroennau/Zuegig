@@ -34,10 +34,18 @@ export const TRIP = {
   heartbeatMs: 30_000,
   /** Positions older than this don't count for the train map or the fellow riders. */
   positionMaxAgeMs: 5 * 60_000,
-  /** A train appears on the map once this many devices report it (1 for the start phase). */
+  /** A train appears on the map once this many riders form it – default of the setting (1 for the start phase). */
   minRidersToShow: 1,
-  /** Reports this far from the other devices of the same train are ignored (wrong number). */
-  outlierM: 5_000,
+  /** Choices for that setting ("Mindestens … Mitreisende"). */
+  minRidersChoices: [1, 2, 3, 5] as const,
+  /** At most this many trains can be followed at once. */
+  maxWatched: 10,
+  /**
+   * Which devices form one train: within one train length along the track (a double ICE is
+   * about 400 m), 50 m sideways GPS scatter, courses within 60 °, moving from 3 m/s (≈ 11 km/h).
+   * Older fixes are carried forward along their course for up to a minute.
+   */
+  locate: { trainLengthM: 400, lateralM: 50, headingToleranceDeg: 60, movingSpeed: 3, maxExtrapolateMs: 60_000 },
   /** Status reports count for this long. */
   reportMaxAgeMs: 45 * 60_000,
   /** Reports older than this may be deleted by any client (keeps the database small). */

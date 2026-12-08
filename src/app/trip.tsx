@@ -7,9 +7,10 @@ import { Button } from '../components/Button';
 import { LocationHelp } from '../components/LocationHelp';
 import { ReportForm, ReportList } from '../components/Reports';
 import { Tacho } from '../components/Tacho';
+import { WatchPanel } from '../components/WatchPanel';
 import TrainMap from '../components/TrainMap';
-import type { CameraMode, MapTrain } from '../components/TrainMap.types';
-import { DEFAULT_CENTER, isFirebaseConfigured } from '../config';
+import type { Bounds, CameraMode, MapTrain } from '../components/TrainMap.types';
+import { DEFAULT_CENTER, TRIP, isFirebaseConfigured } from '../config';
 import { useKeepOpenHint } from '../hooks/useKeepOpenHint';
 import { useKeepScreenOn } from '../hooks/useKeepScreenOn';
 import type { BackgroundMode } from '../hooks/useOwnLocation';
@@ -20,6 +21,7 @@ import type { ReportGroup } from '../lib/reports';
 import { isValidTrainKey, normalizeTrainNumber, trainLabel } from '../lib/trainNumber';
 import { openLocationSettings } from '../location/background';
 import { useDiary } from '../state/diary';
+import { useWatch } from '../state/watch';
 import { DEMO_TRAIN } from '../sync/demoData';
 import { colors, radius, shadow, tabular } from '../theme';
 import type { LatLon, ReportCategory } from '../types';
@@ -36,18 +38,20 @@ export default function TripRoute() {
   return <TripScreen train={zug} demo={false} />;
 }
 
-type Panel = { kind: 'main' } | { kind: 'report'; category?: ReportCategory } | { kind: 'train'; key: string } | { kind: 'end' };
+type Panel = { kind: 'main' } | { kind: 'watch' } | { kind: 'report'; category?: ReportCategory } | { kind: 'train'; key: string } | { kind: 'end' };
 
 function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
   useKeepScreenOn();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const trip = useTrip({ train, demo });
+  const watch = useWatch();
+  const trip = useTrip({ train, demo, minRiders: watch.minRiders });
   const { addTrip } = useDiary();
 
   const [camera, setCamera] = useState<CameraMode>(train ? 'follow' : 'overview');
   const [cameraNonce, setCameraNonce] = useState(0);
+  const [fitBounds, setFitBounds] = useState<Bounds | null>(null);
   const [panel, setPanel] = useState<Panel>({ kind: 'main' });
   const [panelHeight, setPanelHeight] = useState(0);
   const [topHeight, setTopHeight] = useState(0);
@@ -57,19 +61,24 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
   const [otherReportsState, setOtherReports] = useState<{ key: string; groups: ReportGroup[] } | null>(null);
 
   const selectedKey = panel.kind === 'train' ? panel.key : null;
+  // With followed trains, the map shows only those (and my own); otherwise every train.
+  const watched = watch.watched;
   const mapTrains = useMemo<MapTrain[]>(
     () =>
-      trip.trains.map((t) => ({
+      trip.trains
+        .filter((t) => watched.length === 0 || t.key === train || watched.includes(t.key))
+        .map((t) => ({
         key: t.key,
         lat: t.lat,
         lon: t.lon,
         label: trainLabel(t.key),
         riders: t.riders,
         mine: t.key === train,
+        watched: watched.includes(t.key),
         selected: t.key === selectedKey,
         stale: trip.now - t.t > 90_000,
       })),
-    [trip.trains, trip.now, train, selectedKey],
+    [trip.trains, trip.now, train, selectedKey, watched],
   );
 
   // Reports of a train tapped on the map.
@@ -91,9 +100,26 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
     setCameraNonce((n) => n + 1);
   };
 
+  /** Opens a train's panel and moves the map to it (if it has a position). */
+  const showTrain = (key: string) => {
+    setPicking(false);
+    if (key === train) {
+      setPanel({ kind: 'main' });
+      selectCamera('follow');
+      return;
+    }
+    setPanel({ kind: 'train', key });
+    const t = trip.located.find((l) => l.key === key);
+    if (t) {
+      const d = 0.04;
+      setFitBounds({ sw: { lat: t.lat - d, lon: t.lon - d }, ne: { lat: t.lat + d, lon: t.lon + d } });
+      selectCamera('fit');
+    }
+  };
+
   const onPressMap = (point: LatLon) => {
     if (!picking) {
-      if (panel.kind === 'train') setPanel({ kind: 'main' });
+      if (panel.kind === 'train' || panel.kind === 'watch') setPanel({ kind: 'main' });
       return;
     }
     trip.setAlarm(point);
@@ -118,7 +144,20 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
   const backgroundHint = Platform.OS !== 'web' && trip.location.status === 'active' ? backgroundHintFor(trip.location.background) : null;
   const fellowsText =
     trip.fellows === 0 ? 'Noch keine Mitreisenden mit Zügig' : trip.fellows === 1 ? '1 Mitreisende*r mit Zügig' : `${trip.fellows} Mitreisende mit Zügig`;
-  const selectedTrain = selectedKey ? trip.trains.find((t) => t.key === selectedKey) ?? null : null;
+  const selectedTrain = selectedKey ? trip.located.find((t) => t.key === selectedKey) ?? null : null;
+  const watchPanel = (onClose?: () => void) => (
+    <WatchPanel
+      watched={watched}
+      located={trip.located}
+      minRiders={watch.minRiders}
+      now={trip.now}
+      onAdd={watch.add}
+      onRemove={watch.remove}
+      onMinRiders={watch.setMinRiders}
+      onSelect={showTrain}
+      onClose={onClose}
+    />
+  );
 
   return (
     <View style={styles.screen}>
@@ -128,6 +167,7 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
         myTrack={trip.myTrack}
         destination={trip.alarm ? { point: trip.alarm.destination, radiusM: trip.alarm.radiusM } : null}
         camera={camera}
+        fitBounds={fitBounds}
         cameraNonce={cameraNonce}
         onUserPan={() => setCamera('free')}
         onPressMap={onPressMap}
@@ -152,7 +192,7 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
         <View style={styles.topRight} pointerEvents="box-none">
           <View style={[styles.trainChip, shadow]}>
             <Text style={styles.trainChipLabel}>{demo ? 'Demo' : train ? 'Mein Zug' : 'Live-Karte'}</Text>
-            <Text style={styles.trainChipTitle}>{train ? trainLabel(train) : `${trip.trains.length} Züge`}</Text>
+            <Text style={styles.trainChipTitle}>{train ? trainLabel(train) : `${mapTrains.length} ${mapTrains.length === 1 ? 'Zug' : 'Züge'}`}</Text>
             {train ? (
               <View style={styles.fellowRow} accessibilityLabel={fellowsText}>
                 <Ionicons name="people" size={14} color={colors.primary} />
@@ -225,6 +265,9 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
       ) : null}
 
       <View style={[styles.mapButtons, { bottom: panelHeight + 14 }]}>
+        {train ? (
+          <MapButton icon="search" active={panel.kind === 'watch'} onPress={() => setPanel(panel.kind === 'watch' ? { kind: 'main' } : { kind: 'watch' })} label="Züge verfolgen" />
+        ) : null}
         <MapButton icon="map" active={camera === 'overview'} onPress={() => selectCamera('overview')} label="Alle Züge zeigen" />
         {trip.me ? <MapButton icon="navigate" active={camera === 'follow'} onPress={() => selectCamera('follow')} label="Mir folgen" /> : null}
       </View>
@@ -256,6 +299,8 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
               <Button title="Nicht speichern" variant="secondary" onPress={() => void endRide(false)} />
               <Button title="Weiterfahren" variant="ghost" onPress={() => setPanel({ kind: 'main' })} />
             </View>
+          ) : panel.kind === 'watch' ? (
+            watchPanel(() => setPanel({ kind: 'main' }))
           ) : panel.kind === 'train' ? (
             <View style={styles.section}>
               <View style={styles.rowBetween}>
@@ -266,11 +311,23 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
               </View>
               {selectedTrain ? (
                 <Text style={styles.muted}>
-                  {selectedTrain.riders === 1 ? '1 Gerät meldet' : `${selectedTrain.riders} Geräte melden`} diesen Zug ·{' '}
+                  {selectedTrain.riders === 1 ? '1 Mitreisende*r' : `${selectedTrain.riders} Mitreisende`} ·{' '}
                   {formatKmh(selectedTrain.speed)} · {formatAge(trip.now - selectedTrain.t)}
+                  {selectedTrain.riders < watch.minRiders ? ` · erst ab ${watch.minRiders} auf der Karte` : ''}
                 </Text>
               ) : (
-                <Text style={styles.muted}>Gerade keine aktuelle Position.</Text>
+                <Text style={styles.muted}>Gerade teilt niemand diesen Zug.</Text>
+              )}
+              {watched.includes(panel.key) ? (
+                <Button title="Nicht mehr verfolgen" icon="trash-outline" variant="secondary" onPress={() => watch.remove(panel.key)} />
+              ) : (
+                <Button
+                  title={watched.length >= TRIP.maxWatched ? `Schon ${TRIP.maxWatched} Züge verfolgt` : 'Verfolgen'}
+                  icon="star"
+                  variant="secondary"
+                  disabled={watched.length >= TRIP.maxWatched}
+                  onPress={() => watch.add(panel.key)}
+                />
               )}
               <ReportList groups={otherReports} now={trip.now} empty="Keine aktuellen Meldungen für diesen Zug." />
             </View>
@@ -298,6 +355,17 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
                 onRemove={() => trip.setAlarm(null)}
               />
 
+              <Pressable onPress={() => setPanel({ kind: 'watch' })} style={styles.alarmButton} accessibilityRole="button">
+                <Ionicons name="star" size={20} color={colors.watched} />
+                <View style={styles.flex}>
+                  <Text style={styles.alarmTitle}>Züge verfolgen</Text>
+                  <Text style={styles.muted}>
+                    {watched.length === 0 ? `Bis zu ${TRIP.maxWatched} Züge suchen und auf der Karte zeigen` : `${watched.length} von ${TRIP.maxWatched} verfolgt`}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+              </Pressable>
+
               <View style={styles.section}>
                 <View style={styles.rowBetween}>
                   <View style={styles.flex}>
@@ -315,14 +383,20 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
               <Button title="Fahrt beenden" icon="stop-circle" variant="ghost" onPress={() => setPanel({ kind: 'end' })} />
             </>
           ) : (
+            <>
+            {watchPanel()}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Züge mit Zügig-Nutzern</Text>
+              <Text style={styles.sectionTitle}>Alle Züge mit Zügig-Nutzern</Text>
               {trip.trains.length === 0 ? (
-                <Text style={styles.muted}>Gerade ist kein Zug unterwegs, den jemand teilt.</Text>
+                <Text style={styles.muted}>
+                  {trip.located.length === 0
+                    ? 'Gerade ist kein Zug unterwegs, den jemand teilt.'
+                    : `Gerade hat kein Zug mindestens ${watch.minRiders} Mitreisende.`}
+                </Text>
               ) : (
                 trip.trains.map((t) => (
-                  <Pressable key={t.key} onPress={() => setPanel({ kind: 'train', key: t.key })} style={styles.trainRow} accessibilityRole="button">
-                    <Ionicons name="train" size={20} color={colors.primary} />
+                  <Pressable key={t.key} onPress={() => showTrain(t.key)} style={styles.trainRow} accessibilityRole="button">
+                    <Ionicons name={watched.includes(t.key) ? 'star' : 'train'} size={20} color={watched.includes(t.key) ? colors.watched : colors.primary} />
                     <Text style={styles.trainRowTitle}>{trainLabel(t.key)}</Text>
                     <Text style={styles.muted}>
                       {t.riders} · {formatKmh(t.speed)}
@@ -332,6 +406,7 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
                 ))
               )}
             </View>
+            </>
           )}
         </ScrollView>
       </View>

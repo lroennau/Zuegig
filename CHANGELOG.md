@@ -1,5 +1,13 @@
 # Changelog
 
+## Unveröffentlicht
+
+- **Züge verfolgen:** Züge per Zugnummer suchen und bis zu 10 gleichzeitig auf der Karte verfolgen, einzeln wieder entfernen. Mit verfolgten Zügen zeigt die Karte nur diese und den eigenen Zug. Auf der Live-Karte direkt, während der Fahrt über den Stern-Knopf.
+- **Einstellung „Anzeigen ab … Mitreisenden“** (1, 2, 3 oder 5), gespeichert auf dem Gerät.
+- **Neue Zugposition:** Es zählen nur Mitreisende, die in dieselbe Richtung fahren (±60°) und höchstens eine Zuglänge (400 m) auseinanderliegen; ältere Positionen werden vorgerechnet. Die Position ist die Mitte dieser Gruppe (vorher Median aller Geräte mit 5 km Ausreißergrenze).
+- Demo: Geräte sitzen entlang des Zugs, je ein Gerät mit falscher Zugnummer im ICE 578 und ICE 73.
+- Datenschutzerklärung: verfolgte Züge und Einstellung in „Speicherung auf deinem Gerät“.
+
 ## 1.0.0 – 7. Dezember 2026
 
 Neuaufbau von Zugortung als „Zügig“ mit der Architektur von Windschatten.

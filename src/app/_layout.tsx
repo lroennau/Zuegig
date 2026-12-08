@@ -4,11 +4,13 @@ import '../location/background';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { DiaryProvider } from '../state/diary';
+import { WatchProvider } from '../state/watch';
 import { colors } from '../theme';
 
 export default function RootLayout() {
   return (
     <DiaryProvider>
+      <WatchProvider>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" />
@@ -18,6 +20,7 @@ export default function RootLayout() {
         <Stack.Screen name="diary/[id]" />
         <Stack.Screen name="coverage" />
       </Stack>
+      </WatchProvider>
     </DiaryProvider>
   );
 }

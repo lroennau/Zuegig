@@ -13,7 +13,7 @@ Neu aufgebaut mit der Architektur von Windschatten (Expo, Firebase, kein eigener
 
 ## Ideen
 
-- Mindestzahl an Geräten pro Zug erhöhen, sobald es genug Nutzer gibt (`TRIP.minRidersToShow`)
+- Voreinstellung der Mindestzahl an Mitreisenden erhöhen, sobald es genug Nutzer gibt (`TRIP.minRidersToShow`; einstellbar ist sie schon)
 - Cloud Function, die nur zusammengefasste Züge veröffentlicht, statt der einzelnen Positionen (Datenschutz, Missbrauch)
 - Meldungen bestätigen („stimmt noch“ / „erledigt“)
 - Bahnhofssuche für den Zielwecker (offline aus einer Haltestellenliste, ohne Geocoding-Dienst)

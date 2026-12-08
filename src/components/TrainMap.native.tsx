@@ -138,7 +138,7 @@ export default function TrainMap({
 
 function TrainMarker({ train, onPress }: { train: MapTrain; onPress?: (key: string) => void }) {
   // Custom marker views are rendered to a bitmap: re-render only for a moment after the look changed.
-  const look = `${train.label}|${train.riders}|${train.mine}|${train.selected}|${train.stale}`;
+  const look = `${train.label}|${train.riders}|${train.mine}|${train.watched}|${train.selected}|${train.stale}`;
   const [settledLook, setSettledLook] = useState<string | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => setSettledLook(look), 1500);
@@ -151,18 +151,18 @@ function TrainMarker({ train, onPress }: { train: MapTrain; onPress?: (key: stri
       // My own train sits above my position dot, so the dot stays visible.
       anchor={{ x: 0.5, y: train.mine ? 1.5 : 0.5 }}
       tracksViewChanges={settledLook !== look}
-      zIndex={train.mine ? 100 : train.selected ? 80 : 10}
+      zIndex={train.mine ? 100 : train.selected ? 80 : train.watched ? 60 : 10}
       onPress={onPress ? () => onPress(train.key) : undefined}
     >
       <View
         style={[
           styles.badge,
-          { backgroundColor: train.mine ? colors.self : colors.primary, opacity: train.stale ? 0.5 : 1 },
+          { backgroundColor: train.mine ? colors.self : train.watched ? colors.watched : colors.primary, opacity: train.stale ? 0.5 : 1 },
           train.selected && styles.badgeSelected,
         ]}
       >
         <Text style={styles.badgeText}>
-          🚆 {train.label} <Text style={styles.badgeCount}>· {train.riders}</Text>
+          {train.watched && !train.mine ? '★' : '🚆'} {train.label} <Text style={styles.badgeCount}>· {train.riders}</Text>
         </Text>
       </View>
     </Marker>

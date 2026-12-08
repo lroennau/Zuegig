@@ -6,7 +6,7 @@ import { describeError } from '../lib/errors';
 import { formatDistance } from '../lib/format';
 import { groupReports, type ReportGroup } from '../lib/reports';
 import { StandstillDetector, type Standstill } from '../lib/standstill';
-import { aggregateTrains, fellowRiders, type TrainSummary } from '../lib/trains';
+import { fellowRiders, locateTrains, type TrainSummary } from '../lib/trains';
 import { TripRecorder, type Trip } from '../lib/trip';
 import { clearActiveSnapshot, saveActiveSnapshot } from '../state/diary';
 import { DemoTransport } from '../sync/demoTransport';
@@ -19,6 +19,8 @@ export type TripOptions = {
   /** Train key I ride on, or null to only watch the map. */
   train: string | null;
   demo: boolean;
+  /** Setting "Mindestens … Mitreisende": trains with fewer riders stay off the map (mine never). */
+  minRiders: number;
 };
 
 export type TripState = {
@@ -30,7 +32,10 @@ export type TripState = {
   myTrack: LatLon[];
   distanceM: number;
   startedAt: number;
+  /** Trains for the map: at least `minRiders` riders, or my own. */
   trains: TrainSummary[];
+  /** Every train number with fresh positions, located but not filtered (for followed trains). */
+  located: TrainSummary[];
   /** Other devices on my train. */
   fellows: number;
   /** Reports on my train, grouped. */
@@ -56,7 +61,7 @@ export type TripActions = {
  * Everything a ride needs: connection, my position (GPS or demo), the trains on the map,
  * reports, the diary recording, the standstill detector and the destination alarm.
  */
-export function useTrip({ train, demo }: TripOptions): TripState & TripActions {
+export function useTrip({ train, demo, minRiders }: TripOptions): TripState & TripActions {
   const transport = useMemo<TrainTransport>(
     () => (demo || !isFirebaseConfigured ? new DemoTransport() : new FirebaseTransport()),
     [demo],
@@ -184,17 +189,11 @@ export function useTrip({ train, demo }: TripOptions): TripState & TripActions {
     return () => clearInterval(timer);
   }, [train, recorder, detector]);
 
-  const trains = useMemo(
-    () =>
-      aggregateTrains(positions, {
-        now,
-        maxAgeMs: TRIP.positionMaxAgeMs,
-        minRiders: TRIP.minRidersToShow,
-        outlierM: TRIP.outlierM,
-        myId,
-      }),
+  const located = useMemo(
+    () => locateTrains(positions, { now, maxAgeMs: TRIP.positionMaxAgeMs, ...TRIP.locate, myId }),
     [positions, now, myId],
   );
+  const trains = useMemo(() => located.filter((t) => t.mine || t.riders >= minRiders), [located, minRiders]);
   const fellows = train ? fellowRiders(positions, train, myId, { now, maxAgeMs: TRIP.positionMaxAgeMs }) : 0;
   const myReports = useMemo(
     () => groupReports(myReportsRaw, { now, maxAgeMs: TRIP.reportMaxAgeMs, myId }),
@@ -271,6 +270,7 @@ export function useTrip({ train, demo }: TripOptions): TripState & TripActions {
     distanceM: progress.distanceM,
     startedAt,
     trains,
+    located,
     fellows,
     myReports,
     standstill,

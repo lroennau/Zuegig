@@ -11,6 +11,9 @@ export const colors = {
   primaryPressed: '#115E59',
   primarySoft: '#E3F2F0',
   self: '#2563EB',
+  /** Trains I follow ("Verfolgte Züge"). */
+  watched: '#7C3AED',
+  watchedSoft: '#F1EAFE',
   danger: '#DC2626',
   ok: '#16A34A',
   warn: '#D97706',
