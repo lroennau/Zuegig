@@ -6,10 +6,15 @@ const ALARM_SOUND = require('../../assets/sounds/zielwecker.wav');
 
 /** Vibration pulse while ringing (Android repeats the pattern, iOS vibrates in its own rhythm). */
 const VIBRATION_PATTERN = [0, 500, 1500];
+/** Vibration (audible buzzing) only joins once the sound is this loud – the start stays gentle. */
+const VIBRATE_FROM_VOLUME = 0.5;
 
 let player: AudioPlayer | null = null;
 let modeSet = false;
 let ringing = false;
+let vibrating = false;
+/** Volume asked for last – re-applied after play() in case the player was not ready yet. */
+let targetVolume = 0;
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
@@ -59,18 +64,24 @@ export function ringAlarmSound(volume: number): void {
     clearTimeout(previewTimer);
     previewTimer = null;
   }
-  p.volume = clamp(volume);
+  targetVolume = clamp(volume);
+  p.volume = targetVolume;
+  if (!vibrating && volume >= VIBRATE_FROM_VOLUME && Platform.OS !== 'web') {
+    vibrating = true;
+    Vibration.vibrate(VIBRATION_PATTERN, true);
+  }
   if (ringing) return;
   ringing = true;
   void ensureAudioMode().then(() => {
     if (!ringing) return;
     try {
+      p.volume = targetVolume;
       p.play();
+      p.volume = targetVolume;
     } catch (e) {
       console.warn('[zuegig] alarm play', e);
     }
   });
-  if (Platform.OS !== 'web') Vibration.vibrate(VIBRATION_PATTERN, true);
 }
 
 /** Stops ringing and vibrating. */
@@ -79,9 +90,11 @@ export function stopAlarmSound(): void {
     clearTimeout(previewTimer);
     previewTimer = null;
   }
-  const wasRinging = ringing;
   ringing = false;
-  if (wasRinging && Platform.OS !== 'web') Vibration.cancel();
+  if (vibrating) {
+    vibrating = false;
+    Vibration.cancel();
+  }
   if (!player) return;
   try {
     player.pause();

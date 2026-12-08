@@ -13,18 +13,13 @@ export async function prepareAlarmNotifications(): Promise<boolean> {
 }
 
 /**
- * Rings the alarm: browser notification where allowed, plus vibration where supported.
- * The page must stay open – browsers pause hidden pages (see the hint in the ride).
+ * Shows the alarm as a silent browser notification where allowed (the alarm sound in
+ * alarm/sound.ts starts quietly). The page must stay open – browsers pause hidden pages.
  */
 export async function ringAlarm(title: string, body: string): Promise<void> {
-  try {
-    navigator.vibrate?.([600, 300, 600, 300, 600]);
-  } catch {
-    // not supported
-  }
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try {
-      new Notification(title, { body });
+      new Notification(title, { body, silent: true });
     } catch {
       // iOS Safari only allows notifications from home screen apps
     }

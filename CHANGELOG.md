@@ -9,6 +9,7 @@
 - Datenschutzerklärung: verfolgte Züge und Einstellung in „Speicherung auf deinem Gerät“.
 - **Demo-Züge fahren auf echten Bahnstrecken:** Verläufe aus den Natural-Earth-Eisenbahnlinien (gemeinfrei), zwischen den Halten über das Streckennetz geroutet und auf 40 m vereinfacht (`scripts/build-demo-tracks.py` → `src/sync/demoTracks.ts`).
 - **Bahnstrecken auf der Karte:** OpenRailwayMap-Overlay auf der Live-Karte, per Knopf ein- und ausblendbar (Einstellung bleibt auf dem Gerät), mit Quellenangabe. Datenschutzerklärung ergänzt.
+- **Zielwecker wird langsam lauter:** beginnt am Rand des Radius kaum hörbar (2 %) und erreicht die volle Lautstärke erst am Ziel, gleichmäßig in Dezibel statt linear (vorher 15 % am Rand und voll schon bei 20 % des Radius, das klang sofort laut). Mitteilung ohne Ton, Vibration erst ab halber Lautstärke.
 - **Zielwecker klingelt:** Ab dem eingestellten Radius beginnt ein Weckton leise (15 %) und wird lauter, je näher der Zug dem Ziel kommt (volle Lautstärke bei 20 % des Radius). Klingelt in Schleife mit Vibration, bis man „Wecker aus“ tippt; „Ton testen“ zum Prüfen der Lautstärke. Klingelt auch mit Stummschalter. Neu: `expo-audio` (in Expo Go enthalten), Hintergrundmodus `audio` fürs iPhone im Entwicklungs-Build.
 - **Zugsymbol mit Spitze:** Das Zugschild hat unten links eine kleine Spitze, die genau auf die Position des Zugs zeigt (vorher saß das Schild mittig darauf, der eigene Zug darüber).
 
