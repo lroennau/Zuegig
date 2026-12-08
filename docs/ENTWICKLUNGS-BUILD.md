@@ -4,6 +4,8 @@ Expo Go kann den Standort nicht im Hintergrund teilen. Dafür braucht Zügig ein
 
 Gebaut wird einmalig lokal mit Xcode. Eine kostenlose Apple-ID genügt.
 
+Neu bauen musst du nur, wenn ein Modul mit nativem Code dazukommt (zuletzt `expo-audio` für den Weckton des Zielweckers samt Hintergrundmodus `audio`) oder sich `app.json` ändert.
+
 ## Was du brauchst
 
 | | Hinweis |

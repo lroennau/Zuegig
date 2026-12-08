@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { prepareAlarmNotifications, ringAlarm } from '../alarm/notify';
+import { prepareAlarmSound, previewAlarmSound, ringAlarmSound, stopAlarmSound } from '../alarm/sound';
 import { TRIP, isFirebaseConfigured } from '../config';
 import { checkAlarm, type AlarmCheck, type DestinationAlarm } from '../lib/destinationAlarm';
 import { describeError } from '../lib/errors';
@@ -53,6 +54,10 @@ export type TripActions = {
   watchReports: (train: string, onReports: (groups: ReportGroup[]) => void) => () => void;
   setAlarm: (destination: LatLon | null, radiusM?: number) => void;
   setAlarmRadius: (radiusM: number) => void;
+  /** Stops the ringing alarm ("Wecker aus"); it stays quiet for this destination and radius. */
+  silenceAlarm: () => void;
+  /** Plays the alarm chime once, to check the phone's volume. */
+  testAlarmSound: () => void;
   /** Ends the ride. Returns the trip for the diary (null when only watching). */
   finish: () => Trip | null;
 };
@@ -84,6 +89,8 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
   );
   const [detector] = useState(() => new StandstillDetector(TRIP.standstill));
   const alarmRef = useRef<DestinationAlarm | null>(null);
+  /** Loudest volume reached for the current alarm – the sound never gets quieter again (GPS jitter, passing the destination). */
+  const alarmPeak = useRef(0);
   const lastSent = useRef({ at: 0 });
   const finished = useRef(false);
   const sentReports = useRef(new Map<string, number>());
@@ -150,6 +157,11 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
           alarmRef.current = { ...a, triggered: true };
           setAlarmState(alarmRef.current);
           void ringAlarm('Bald da!', `Noch ${formatDistance(check.distanceM)} bis zu deinem Ziel.`);
+        }
+        // Once triggered it keeps ringing (also if the train passes the destination) until switched off.
+        if (alarmRef.current?.triggered && !alarmRef.current.silenced) {
+          alarmPeak.current = Math.max(alarmPeak.current, check.volume);
+          ringAlarmSound(alarmPeak.current);
         }
       }
     },
@@ -223,6 +235,8 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
 
   const setAlarm = useCallback(
     (destination: LatLon | null, radiusM?: number) => {
+      stopAlarmSound();
+      alarmPeak.current = 0;
       if (!destination) {
         alarmRef.current = null;
         setAlarmState(null);
@@ -230,10 +244,12 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
         return;
       }
       void prepareAlarmNotifications();
+      prepareAlarmSound();
       const next: DestinationAlarm = {
         destination,
         radiusM: radiusM ?? alarmRef.current?.radiusM ?? 2000,
         triggered: false,
+        silenced: false,
       };
       alarmRef.current = next;
       setAlarmState(next);
@@ -246,7 +262,9 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
     (radiusM: number) => {
       const a = alarmRef.current;
       if (!a) return;
-      const next = { ...a, radiusM, triggered: false };
+      stopAlarmSound();
+      alarmPeak.current = 0;
+      const next = { ...a, radiusM, triggered: false, silenced: false };
       alarmRef.current = next;
       setAlarmState(next);
       setAlarmCheck(me ? checkAlarm(next, me, me.speed) : null);
@@ -254,8 +272,22 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
     [me],
   );
 
+  const silenceAlarm = useCallback(() => {
+    stopAlarmSound();
+    const a = alarmRef.current;
+    if (!a) return;
+    alarmRef.current = { ...a, silenced: true };
+    setAlarmState(alarmRef.current);
+  }, []);
+
+  const testAlarmSound = useCallback(() => previewAlarmSound(), []);
+
+  // Never keep ringing after leaving the ride screen.
+  useEffect(() => () => stopAlarmSound(), []);
+
   const finish = useCallback((): Trip | null => {
     finished.current = true;
+    stopAlarmSound();
     if (!recorder) return null;
     void clearActiveSnapshot();
     return recorder.finish(Date.now(), detector.current());
@@ -282,6 +314,8 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
     watchReports,
     setAlarm,
     setAlarmRadius,
+    silenceAlarm,
+    testAlarmSound,
     finish,
   };
 }

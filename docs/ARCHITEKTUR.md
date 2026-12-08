@@ -69,7 +69,9 @@ Stillstand heißt: langsamer als 1 m/s (3,6 km/h) und nicht weiter als 60 m vom 
 
 ## Zielwecker (`lib/destinationAlarm.ts`)
 
-Das Ziel wird auf der Karte angetippt (keine Bahnhofssuche, kein Geocoding-Dienst). Unterschreitet die Luftlinie den Radius, klingelt der Wecker einmal: lokale Mitteilung mit Ton und Vibration. Dazu zeigt die App die Restdistanz und, ab 2 m/s, die geschätzte Ankunftszeit. Bei gesperrtem Display funktioniert das nur im Entwicklungs-Build mit Standort „Immer“, im Browser nur bei offener Seite.
+Das Ziel wird auf der Karte angetippt (keine Bahnhofssuche, kein Geocoding-Dienst). Unterschreitet die Luftlinie den Radius, kommt einmal eine lokale Mitteilung, und der Wecker beginnt zu klingeln (`alarm/sound.ts`, expo-audio, Ton `assets/sounds/zielwecker.wav` aus `scripts/make-alarm-sound.py`, in Schleife, dazu Vibration). Die Lautstärke (`alarmVolume`) beginnt am Rand des Radius bei 15 % und steigt linear bis 100 % bei 20 % des Radius (bei 2 km also 400 m vor dem Ziel); sie sinkt nie wieder (GPS-Zittern, Ziel verpasst). Der Wecker klingelt, bis man „Wecker aus“ tippt, den Wecker entfernt, den Radius ändert oder die Fahrt beendet. Die Lautstärke ist relativ zur Medienlautstärke des Telefons; der Stummschalter des iPhones wird übergangen (`playsInSilentMode`). „Ton testen“ spielt den Ton einmal.
+
+Dazu zeigt die App die Restdistanz und, ab 2 m/s, die geschätzte Ankunftszeit. Bei gesperrtem Display funktioniert das nur im Entwicklungs-Build mit Standort „Immer“ (Hintergrundmodi `location` und `audio`, letzterer über `plugins/withBackgroundAudio.js`; die Audio-Sitzung mischt sich mit anderer Wiedergabe, damit iOS sie im Hintergrund starten lässt), in Expo Go und im Browser nur bei offener App bzw. Seite.
 
 ## Demo-Modus (`sync/demo*.ts`)
 

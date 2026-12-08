@@ -357,6 +357,8 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
                 }}
                 onRadius={trip.setAlarmRadius}
                 onRemove={() => trip.setAlarm(null)}
+                onSilence={trip.silenceAlarm}
+                onTest={trip.testAlarmSound}
               />
 
               <Pressable onPress={() => setPanel({ kind: 'watch' })} style={styles.alarmButton} accessibilityRole="button">
@@ -430,12 +432,16 @@ function AlarmSection({
   onPick,
   onRadius,
   onRemove,
+  onSilence,
+  onTest,
 }: {
   alarm: ReturnType<typeof useTrip>['alarm'];
   check: ReturnType<typeof useTrip>['alarmCheck'];
   onPick: () => void;
   onRadius: (m: number) => void;
   onRemove: () => void;
+  onSilence: () => void;
+  onTest: () => void;
 }) {
   if (!alarm) {
     return (
@@ -449,6 +455,7 @@ function AlarmSection({
       </Pressable>
     );
   }
+  const ringing = alarm.triggered && !alarm.silenced;
   return (
     <View style={[styles.banner, { backgroundColor: alarm.triggered ? '#FDECEC' : colors.primarySoft, flexDirection: 'column', alignItems: 'stretch' }]}>
       <View style={styles.rowBetween}>
@@ -478,6 +485,22 @@ function AlarmSection({
           </Pressable>
         ))}
       </View>
+      {ringing ? (
+        <Pressable onPress={onSilence} style={styles.silenceButton} accessibilityRole="button">
+          <Ionicons name="notifications-off" size={20} color="#FFFFFF" />
+          <Text style={styles.silenceText}>Wecker aus</Text>
+        </Pressable>
+      ) : (
+        <View style={styles.rowBetween}>
+          <Text style={[styles.muted, styles.flex]}>
+            {alarm.silenced ? 'Wecker ausgeschaltet.' : 'Klingelt leise ab dem Radius und wird zum Ziel hin lauter.'}
+          </Text>
+          <Pressable onPress={onTest} hitSlop={8} accessibilityRole="button" style={styles.testButton}>
+            <Ionicons name="volume-medium-outline" size={16} color={colors.primary} />
+            <Text style={styles.testText}>Ton testen</Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -619,6 +642,18 @@ const styles = StyleSheet.create({
   alarmButton: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   alarmTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
   radiusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 },
+  silenceButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    backgroundColor: colors.danger,
+  },
+  silenceText: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
+  testButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 8 },
+  testText: { fontSize: 13, fontWeight: '600', color: colors.primary },
   radiusChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.card },
   radiusChipActive: { backgroundColor: colors.primary },
   radiusText: { fontSize: 13, fontWeight: '700', color: colors.primary },
