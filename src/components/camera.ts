@@ -87,3 +87,16 @@ export function toRegion(
 export function spanForZoom(zoom: number): number {
   return 360 / 2 ** zoom;
 }
+
+/**
+ * Marker placement that puts the lower left corner of a marker view (the tip of the train
+ * badge's tail) on the coordinate: Apple Maps centres views on the coordinate and moves them by
+ * `centerOffset` (points, +x right, +y down); Google Maps uses the `anchor` fraction.
+ */
+export function tipPlacement(size: { width: number; height: number } | null): {
+  centerOffset: { x: number; y: number };
+  anchor: { x: number; y: number };
+} {
+  if (!size || size.width <= 0 || size.height <= 0) return { centerOffset: { x: 0, y: 0 }, anchor: { x: 0, y: 1 } };
+  return { centerOffset: { x: size.width / 2, y: -size.height / 2 }, anchor: { x: 0, y: 1 } };
+}

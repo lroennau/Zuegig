@@ -33,6 +33,8 @@ export type TrainMapProps = {
   stops?: LatLon[];
   /** Destination alarm. */
   destination?: { point: LatLon; radiusM: number } | null;
+  /** Show the railway overlay (OpenRailwayMap). */
+  railways?: boolean;
   camera: CameraMode;
   fitBounds?: Bounds | null;
   /** Changes whenever a camera button is pressed, to force a re-fit. */

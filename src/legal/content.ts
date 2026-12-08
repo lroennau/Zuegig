@@ -156,6 +156,7 @@ export function privacyPolicy(operator: Operator, options: PrivacyOptions): Lega
             `Kartenbilder in allen Versionen (Web, iPhone, Android): ${options.webMapProvider}`,
             'iPhone-App zusätzlich: Apple Maps als Kartenansicht (Apple Distribution International Ltd., Irland)',
             'Android-App zusätzlich: Google Maps als Kartenansicht (Google Ireland Limited, Irland)',
+            'Bahnstrecken auf der Karte (abschaltbar): OpenRailwayMap, ein ehrenamtliches Projekt auf Basis von OpenStreetMap (openrailwaymap.org)',
           ),
         ],
       },
@@ -163,7 +164,7 @@ export function privacyPolicy(operator: Operator, options: PrivacyOptions): Lega
         title: 'Speicherung auf deinem Gerät',
         blocks: [
           p(
-            'Auf deinem Gerät gespeichert werden das Reisetagebuch (Strecke, Zeiten, Tempo und Stillstände deiner Fahrten), die zuletzt eingegebene Zugnummer, die Züge, die du verfolgst, samt deiner Einstellung zur Mindestzahl an Mitreisenden, und die anonyme Anmeldung, in der Web-Version im Speicher des Browsers – dort außerdem, ob du den Hinweis „Als App nutzen“ ausgeblendet hast, sowie bis zu 30 Tage die Kartenkacheln, die du dir angesehen hast. Das ist für die Funktion technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies für Werbung oder Analyse werden nicht gesetzt. Einzelne Fahrten löschst du im Tagebuch, alles zusammen, indem du die App löschst bzw. die Website-Daten im Browser entfernst.',
+            'Auf deinem Gerät gespeichert werden das Reisetagebuch (Strecke, Zeiten, Tempo und Stillstände deiner Fahrten), die zuletzt eingegebene Zugnummer, die Züge, die du verfolgst, samt deiner Einstellung zur Mindestzahl an Mitreisenden, ob die Bahnstrecken eingeblendet sind, und die anonyme Anmeldung, in der Web-Version im Speicher des Browsers – dort außerdem, ob du den Hinweis „Als App nutzen“ ausgeblendet hast, sowie bis zu 30 Tage die Kartenkacheln, die du dir angesehen hast. Das ist für die Funktion technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies für Werbung oder Analyse werden nicht gesetzt. Einzelne Fahrten löschst du im Tagebuch, alles zusammen, indem du die App löschst bzw. die Website-Daten im Browser entfernst.',
           ),
         ],
       },

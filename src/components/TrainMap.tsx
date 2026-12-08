@@ -3,8 +3,8 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Circle, CircleMarker, MapContainer, Marker, Polyline, useMap, useMapEvents } from 'react-leaflet';
-import { TILE_ATTRIBUTION, TILE_URL } from '../config';
+import { Circle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { RAILWAY_ATTRIBUTION, RAILWAY_TILE_URL, TILE_ATTRIBUTION, TILE_URL } from '../config';
 import { colors } from '../theme';
 import type { LatLon } from '../types';
 import { cameraTarget, FOLLOW_ZOOM } from './camera';
@@ -18,6 +18,7 @@ export default function TrainMap({
   tracks = [],
   stops = [],
   destination = null,
+  railways = false,
   camera,
   fitBounds = null,
   cameraNonce,
@@ -37,6 +38,7 @@ export default function TrainMap({
         style={{ width: '100%', height: '100%' }}
       >
         <CachedTileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} maxZoom={19} />
+        {railways ? <TileLayer url={RAILWAY_TILE_URL} attribution={RAILWAY_ATTRIBUTION} maxZoom={19} opacity={0.85} /> : null}
         {tracks.map((track, i) =>
           track.length > 1 ? (
             <Polyline key={i} positions={track.map(toTuple)} pathOptions={{ color: colors.primary, opacity: 0.8, weight: 4 }} />
@@ -99,18 +101,30 @@ function TrainMarker({ train, onPress }: { train: MapTrain; onPress?: (key: stri
   );
 }
 
-/** Marker HTML. The label comes from a validated train key; it is escaped anyway. */
+/**
+ * Marker HTML: a badge with a speech-bubble tail under its lower left corner. The tail's tip is
+ * the icon anchor, so it points exactly at the train's position. The label comes from a
+ * validated train key; it is escaped anyway.
+ */
 function trainIcon(t: Pick<MapTrain, 'label' | 'riders' | 'mine' | 'watched' | 'selected' | 'stale'>): L.DivIcon {
   const bg = t.mine ? colors.self : t.watched ? colors.watched : colors.primary;
   const ring = t.selected ? `box-shadow:0 0 0 3px ${colors.text},0 2px 6px rgba(0,0,0,.35);` : 'box-shadow:0 2px 6px rgba(0,0,0,.35);';
   const html =
-    `<div style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transform:translate(-50%,${t.mine ? '-150%' : '-50%'});` +
-    `background:${bg};color:#fff;border:2px solid #fff;border-radius:999px;padding:3px 9px 3px 7px;${ring}` +
-    `opacity:${t.stale ? 0.5 : 1};font:800 13px system-ui,-apple-system,sans-serif">` +
+    `<div style="position:relative;display:inline-block;transform:translateY(calc(-100% - ${TAIL_H - 2}px));opacity:${t.stale ? 0.5 : 1}">` +
+    `<div style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;` +
+    `background:${bg};color:#fff;border:2px solid #fff;border-radius:999px 999px 999px 4px;padding:3px 9px 3px 7px;${ring}` +
+    `font:800 13px system-ui,-apple-system,sans-serif">` +
     `<span style="font-size:14px">${t.watched && !t.mine ? '★' : '🚆'}</span>${escapeHtml(t.label)}` +
-    `<span style="font-weight:700;opacity:.85;font-size:11px">· ${t.riders}</span></div>`;
+    `<span style="font-weight:700;opacity:.85;font-size:11px">· ${t.riders}</span></div>` +
+    `<div style="position:absolute;left:0;top:calc(100% - 2px);width:0;height:0;` +
+    `border-top:${TAIL_H}px solid ${bg};border-right:${TAIL_W}px solid transparent;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))"></div>` +
+    `</div>`;
   return L.divIcon({ html, className: 'zg-train', iconSize: [0, 0], iconAnchor: [0, 0] });
 }
+
+/** Size of the marker tail in px (same as the apps). */
+const TAIL_W = 10;
+const TAIL_H = 12;
 
 function flagIcon(): L.DivIcon {
   return L.divIcon({

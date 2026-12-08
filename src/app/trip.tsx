@@ -13,6 +13,7 @@ import type { Bounds, CameraMode, MapTrain } from '../components/TrainMap.types'
 import { DEFAULT_CENTER, TRIP, isFirebaseConfigured } from '../config';
 import { useKeepOpenHint } from '../hooks/useKeepOpenHint';
 import { useKeepScreenOn } from '../hooks/useKeepScreenOn';
+import { useRailwayLayer } from '../hooks/useRailwayLayer';
 import type { BackgroundMode } from '../hooks/useOwnLocation';
 import { useTrip } from '../hooks/useTrip';
 import { ALARM_RADII_M } from '../lib/destinationAlarm';
@@ -42,6 +43,7 @@ type Panel = { kind: 'main' } | { kind: 'watch' } | { kind: 'report'; category?:
 
 function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
   useKeepScreenOn();
+  const [railways, toggleRailways] = useRailwayLayer();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -166,6 +168,7 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
         me={trip.me}
         myTrack={trip.myTrack}
         destination={trip.alarm ? { point: trip.alarm.destination, radiusM: trip.alarm.radiusM } : null}
+        railways={railways}
         camera={camera}
         fitBounds={fitBounds}
         cameraNonce={cameraNonce}
@@ -268,6 +271,7 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
         {train ? (
           <MapButton icon="search" active={panel.kind === 'watch'} onPress={() => setPanel(panel.kind === 'watch' ? { kind: 'main' } : { kind: 'watch' })} label="Züge verfolgen" />
         ) : null}
+        <MapButton icon="git-commit" active={railways} onPress={toggleRailways} label="Bahnstrecken einblenden" />
         <MapButton icon="map" active={camera === 'overview'} onPress={() => selectCamera('overview')} label="Alle Züge zeigen" />
         {trip.me ? <MapButton icon="navigate" active={camera === 'follow'} onPress={() => selectCamera('follow')} label="Mir folgen" /> : null}
       </View>
