@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- **iPhone-Build mit kostenloser Apple-ID:** `expo-notifications` trägt keine Push-Berechtigung (`aps-environment`) mehr ein (`enableRemoteNotifications: false`). Zügig nutzt nur lokale Mitteilungen für den Zielwecker; das kostenlose „Personal Team“ kann keine Push-Berechtigung signieren, der Build brach deshalb ab.
 - **Züge verfolgen:** Züge per Zugnummer suchen und bis zu 10 gleichzeitig auf der Karte verfolgen, einzeln wieder entfernen. Mit verfolgten Zügen zeigt die Karte nur diese und den eigenen Zug. Auf der Live-Karte direkt, während der Fahrt über den Stern-Knopf.
 - **Einstellung „Anzeigen ab … Mitreisenden“** (1, 2, 3 oder 5), gespeichert auf dem Gerät.
 - **Neue Zugposition:** Es zählen nur Mitreisende, die in dieselbe Richtung fahren (±60°) und höchstens eine Zuglänge (400 m) auseinanderliegen; ältere Positionen werden vorgerechnet. Die Position ist die Mitte dieser Gruppe (vorher Median aller Geräte mit 5 km Ausreißergrenze).

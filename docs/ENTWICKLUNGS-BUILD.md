@@ -30,7 +30,7 @@ Mit kostenloser Apple-ID läuft die App **7 Tage**, danach installierst du sie m
    npx expo run:ios --device
    ```
    iPhone in der Liste auswählen. Beim ersten Mal erzeugt Expo den Ordner `ios/`, installiert die Pods und baut mit Xcode. Das dauert 5–10 Minuten. Der Ordner wird bei Bedarf neu erzeugt und gehört nicht ins Git.
-   - **Signing-Fehler** („requires a development team“ oder „No code signing certificates“): `open ios/Zügig.xcworkspace`, links auf „Zügig“ klicken, Reiter „Signing & Capabilities“, bei „Team“ deine Apple-ID („Personal Team“) wählen. Xcode schließen und Schritt 4 wiederholen.
+   - **Signing-Fehler** („requires a development team“ oder „No code signing certificates“): `open ios/Zugig.xcworkspace` (Xcode schreibt den Namen ohne „ü“), links auf „Zugig“ klicken, Reiter „Signing & Capabilities“, bei „Team“ deine Apple-ID („Personal Team“) wählen. Xcode schließen und Schritt 4 wiederholen.
 5. **Entwicklermodus** einschalten, wenn das iPhone danach fragt: Einstellungen → Datenschutz & Sicherheit → Entwicklermodus → an. Das iPhone startet neu.
 6. **Entwickler vertrauen:** Einstellungen → Allgemein → VPN & Geräteverwaltung → deine Apple-ID → „Vertrauen“.
 7. Die App startet und verbindet sich mit dem Dev-Server, den der Befehl aus Schritt 4 gestartet hat.
@@ -105,6 +105,7 @@ Erscheint in der Fahrt oben rechts dieser Hinweis, teilt die App den Standort nu
 | Build landet im Simulator (Pfad mit `Debug-iphonesimulator`, Gerät wie „iPhone 17e“) | `npx expo run:ios --device` und in der Liste dein iPhone wählen. Fehlt es dort: Kabel prüfen, iPhone entsperren, „Vertrauen“ bestätigen; in Xcode unter Fenster → Geräte und Simulatoren muss es erscheinen |
 | `osascript … "System Events" … exited with non-zero code: 1` | Betrifft nur den Simulator: Terminal darf „System Events“ nicht steuern, der Befehl bricht samt Dev-Server ab. Einmal `osascript -e 'tell application "System Events" to count processes'` ausführen und erlauben (oder Systemeinstellungen → Datenschutz & Sicherheit → Automation → Terminal → System Events), dann `npx expo start` |
 | Signing- oder Zertifikatsfehler | siehe Schritt 4 |
+| „Personal development teams … do not support the Push Notifications capability“ | Kommt von einem `ios/`-Ordner, der vor dem 9.12.2026 erzeugt wurde (Zügig nutzt nur lokale Mitteilungen, kein Push). `git pull`, dann `npx expo prebuild --clean --platform ios` und Schritt 4 |
 | „Nicht vertrauenswürdiger Entwickler“ beim Öffnen | Schritt 6 |
 | „Failed to register bundle identifier“ | Bundle-ID ist vergeben, eine eigene eintragen (siehe oben) |
 | App findet den Dev-Server nicht | Mac und iPhone im selben WLAN, `npx expo start` läuft; in der App den Server antippen oder den QR-Code mit der Kamera scannen. Unterwegs: [Release-Build](#unterwegs-testen-release-build) |
