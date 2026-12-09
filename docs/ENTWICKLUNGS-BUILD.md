@@ -65,12 +65,14 @@ npx expo run:ios --device --configuration Release
 
 ## Hintergrund testen
 
-1. In der App eine Fahrt starten (z. B. Zugnummer `ICE 999`). iOS fragt zweimal: erst „Beim Verwenden der App erlauben“, dann „Zu ‚Immer erlauben‘ ändern“. Beides bestätigen.
-2. Ein zweites Gerät tritt bei. Der Browser am Mac reicht.
-3. iPhone sperren oder eine andere App öffnen, dann losgehen oder losfahren. Die **blaue Markierung** in der Statusleiste zeigt, dass der Standort geteilt wird. Auf dem zweiten Gerät bewegt sich dein Punkt weiter.
-4. **„Verlassen“** beendet das Teilen, die blaue Markierung verschwindet.
+1. In der App eine Fahrt starten (Zugnummer eingeben, z. B. `ICE 999`). iOS fragt zweimal: erst „Beim Verwenden der App erlauben“, dann „Zu ‚Immer erlauben‘ ändern“. Beides bestätigen. Oben rechts darf **kein** Hinweis „Nur bei offener App“ stehen.
+2. Zum Mitschauen am Mac im Browser `http://localhost:8081` öffnen und bei „Live-Karte und Zugsuche“ auf „Karte öffnen“ tippen. Dort erscheint dein Zug.
+3. iPhone sperren oder eine andere App öffnen, dann losgehen oder losfahren. Die **blaue Markierung** in der Statusleiste zeigt, dass Zügig den Standort nutzt. Im Browser fährt dein Zug weiter.
+4. Wieder in die App wechseln: Tacho, gefahrene Strecke und Tagebuch-Spur sind auch für die Zeit mit gesperrtem Display weitergelaufen.
+5. **Zielwecker:** Ein Ziel wenige hundert Meter voraus setzen, iPhone sperren und darauf zugehen. Am Radius erscheint die Mitteilung „Bald da!“, der Weckton wird zum Ziel hin lauter. „Wecker aus“ in der App stoppt ihn.
+6. **„Fahrt beenden“** speichert den Tagebuch-Eintrag und beendet die Standortnutzung, die blaue Markierung verschwindet.
 
-Unbedingt auch eine längere Runde testen (eine Stunde und mehr, Display aus): Es gibt Berichte, dass iOS Hintergrund-Updates nach einiger Zeit drosselt.
+Unbedingt auch eine längere Fahrt testen (eine Stunde und mehr, Display aus): Es gibt Berichte, dass iOS Hintergrund-Updates nach einiger Zeit drosselt.
 
 ### Schnelltest im Simulator
 
@@ -88,9 +90,10 @@ Erscheint in der Fahrt oben rechts dieser Hinweis, teilt die App den Standort nu
 
 ## Was die App im Hintergrund tut
 
-- Sie teilt den Standort nur **während einer Fahrt**. Nach „Verlassen“ endet das. Wischst du die App weg, stoppt iOS das Tracking; ein übrig gebliebenes Tracking beendet die App beim nächsten Start.
+- Sie nutzt den Standort nur **während einer Fahrt**: Zugposition teilen, Tagebuch aufzeichnen, Stillstand erkennen, Zielwecker prüfen. Nach „Fahrt beenden“ endet das. Wischst du die App weg, stoppt iOS das Tracking; ein übrig gebliebenes Tracking beendet die App beim nächsten Start. Die bis dahin aufgezeichnete Fahrt bleibt im Tagebuch erhalten.
+- Der Zielwecker klingelt auch bei gesperrtem Display (Hintergrundmodus `audio`), selbst wenn der Stummschalter an ist.
 - Währenddessen zeigt iOS die blaue Markierung, Android eine Benachrichtigung.
-- Der **Akku** wird stärker beansprucht, weil das GPS dauerhaft läuft. Für lange Ausfahrten lohnt sich eine Powerbank.
+- Der **Akku** wird stärker beansprucht, weil das GPS dauerhaft läuft. Für lange Zugfahrten lohnt sich eine Powerbank oder die Steckdose am Platz.
 
 ## Fehlerbehebung
 
