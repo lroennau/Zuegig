@@ -60,6 +60,7 @@ export default function DiaryScreen() {
             <Text style={styles.muted}>
               {formatDistance(t.distanceM)} · {formatDuration(t.endedAt - t.startedAt)}
               {t.standstills.length > 0 ? ` · ${t.standstills.length}× Stillstand` : ''}
+              {t.reports.length > 0 ? ` · ${t.reports.length === 1 ? '1 Meldung' : `${t.reports.length} Meldungen`}` : ''}
               {t.interrupted ? ' · unterbrochen' : ''}
             </Text>
           </View>

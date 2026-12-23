@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+- **Text beim Melden sichtbar:** Das Formular rückt über die Bildschirmtastatur, statt von ihr verdeckt zu werden. Beim Tippen stehen die Kategorien in einer Zeile, das Hinweisfeld ist dreizeilig. Gilt auch für die Zugsuche.
+- **Eigene Meldungen löschen:** Unter eigenen Meldungen steht „Löschen“ (zweimal tippen). Sie verschwindet bei allen und aus der laufenden Tagebuchfahrt.
+- **Meldungen 90 Minuten sichtbar** (vorher 45).
+- **Eigene Meldungen im Reisetagebuch:** Sie werden mit der Fahrt gespeichert, einzeln abwählbar über „Im Tagebuch“, und lassen sich im Tagebuch wieder entfernen.
 - **iPhone-Build mit kostenloser Apple-ID:** `expo-notifications` trägt keine Push-Berechtigung (`aps-environment`) mehr ein (`enableRemoteNotifications: false`). Zügig nutzt nur lokale Mitteilungen für den Zielwecker; das kostenlose „Personal Team“ kann keine Push-Berechtigung signieren, der Build brach deshalb ab.
 - **Züge verfolgen:** Züge per Zugnummer suchen und bis zu 10 gleichzeitig auf der Karte verfolgen, einzeln wieder entfernen. Mit verfolgten Zügen zeigt die Karte nur diese und den eigenen Zug. Auf der Live-Karte direkt, während der Fahrt über den Stern-Knopf.
 - **Einstellung „Anzeigen ab … Mitreisenden“** (1, 2, 3 oder 5), gespeichert auf dem Gerät.

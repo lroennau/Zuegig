@@ -164,7 +164,7 @@ export function privacyPolicy(operator: Operator, options: PrivacyOptions): Lega
         title: 'Speicherung auf deinem Gerät',
         blocks: [
           p(
-            'Auf deinem Gerät gespeichert werden das Reisetagebuch (Strecke, Zeiten, Tempo und Stillstände deiner Fahrten), die zuletzt eingegebene Zugnummer, die Züge, die du verfolgst, samt deiner Einstellung zur Mindestzahl an Mitreisenden, ob die Bahnstrecken eingeblendet sind, und die anonyme Anmeldung, in der Web-Version im Speicher des Browsers – dort außerdem, ob du den Hinweis „Als App nutzen“ ausgeblendet hast, sowie bis zu 30 Tage die Kartenkacheln, die du dir angesehen hast. Das ist für die Funktion technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies für Werbung oder Analyse werden nicht gesetzt. Einzelne Fahrten löschst du im Tagebuch, alles zusammen, indem du die App löschst bzw. die Website-Daten im Browser entfernst.',
+            'Auf deinem Gerät gespeichert werden das Reisetagebuch (Strecke, Zeiten, Tempo, Stillstände und deine eigenen Meldungen deiner Fahrten), die zuletzt eingegebene Zugnummer, die Züge, die du verfolgst, samt deiner Einstellung zur Mindestzahl an Mitreisenden, ob die Bahnstrecken eingeblendet sind, und die anonyme Anmeldung, in der Web-Version im Speicher des Browsers – dort außerdem, ob du den Hinweis „Als App nutzen“ ausgeblendet hast, sowie bis zu 30 Tage die Kartenkacheln, die du dir angesehen hast. Das ist für die Funktion technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies für Werbung oder Analyse werden nicht gesetzt. Einzelne Fahrten löschst du im Tagebuch, alles zusammen, indem du die App löschst bzw. die Website-Daten im Browser entfernst.',
           ),
         ],
       },
@@ -173,7 +173,7 @@ export function privacyPolicy(operator: Operator, options: PrivacyOptions): Lega
         blocks: [
           list(
             'Position: Gespeichert wird nur die jeweils letzte Position. Beendest du die Fahrt oder bricht die Verbindung ab, löscht der Server sie automatisch.',
-            'Meldungen: Sie werden 45 Minuten angezeigt und nach spätestens 24 Stunden gelöscht.',
+            'Meldungen: Sie werden 90 Minuten angezeigt und nach spätestens 24 Stunden gelöscht. Eigene Meldungen kannst du in der App vorher selbst löschen.',
             'Reisetagebuch: nur auf deinem Gerät, bis du es löschst.',
             'Anonyme Kennung: bei Firebase Authentication, bis zur Löschung. Auf Anfrage wird sie sofort gelöscht.',
           ),

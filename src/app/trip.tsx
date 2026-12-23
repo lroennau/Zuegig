@@ -1,17 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
-import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
 import { LocationHelp } from '../components/LocationHelp';
-import { ReportForm, ReportList } from '../components/Reports';
+import { REPORT_MINUTES, ReportForm, ReportList } from '../components/Reports';
 import { Tacho } from '../components/Tacho';
 import { WatchPanel } from '../components/WatchPanel';
 import TrainMap from '../components/TrainMap';
 import type { Bounds, CameraMode, MapTrain } from '../components/TrainMap.types';
 import { DEFAULT_CENTER, TRIP, isFirebaseConfigured } from '../config';
 import { useKeepOpenHint } from '../hooks/useKeepOpenHint';
+import { useKeyboardTop } from '../hooks/useKeyboardTop';
 import { useKeepScreenOn } from '../hooks/useKeepScreenOn';
 import { useRailwayLayer } from '../hooks/useRailwayLayer';
 import type { BackgroundMode } from '../hooks/useOwnLocation';
@@ -55,6 +56,11 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
   const [cameraNonce, setCameraNonce] = useState(0);
   const [fitBounds, setFitBounds] = useState<Bounds | null>(null);
   const [panel, setPanel] = useState<Panel>({ kind: 'main' });
+  const [screenHeight, setScreenHeight] = useState(height);
+  const keyboardTop = useKeyboardTop();
+  const keyboardHeight = keyboardTop === null ? 0 : Math.max(0, screenHeight - keyboardTop);
+  const typing = keyboardTop !== null;
+  const panelScroll = useRef<ScrollViewInstance>(null);
   const [panelHeight, setPanelHeight] = useState(0);
   const [topHeight, setTopHeight] = useState(0);
   const [picking, setPicking] = useState(false);
@@ -96,6 +102,9 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
     const timer = setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  // Each panel starts at its top, not where the previous one was scrolled to.
+  useEffect(() => panelScroll.current?.scrollTo({ y: 0, animated: false }), [panel.kind]);
 
   const selectCamera = (mode: CameraMode) => {
     setCamera(mode);
@@ -162,7 +171,7 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
   );
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} onLayout={(e) => setScreenHeight(e.nativeEvent.layout.height)}>
       <TrainMap
         trains={mapTrains}
         me={trip.me}
@@ -267,24 +276,42 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
         </View>
       ) : null}
 
-      <View style={[styles.mapButtons, { bottom: panelHeight + 14 }]}>
-        {train ? (
-          <MapButton icon="search" active={panel.kind === 'watch'} onPress={() => setPanel(panel.kind === 'watch' ? { kind: 'main' } : { kind: 'watch' })} label="Züge verfolgen" />
-        ) : null}
-        <MapButton icon="git-commit" active={railways} onPress={toggleRailways} label="Bahnstrecken einblenden" />
-        <MapButton icon="map" active={camera === 'overview'} onPress={() => selectCamera('overview')} label="Alle Züge zeigen" />
-        {trip.me ? <MapButton icon="navigate" active={camera === 'follow'} onPress={() => selectCamera('follow')} label="Mir folgen" /> : null}
-      </View>
+      {/* While typing, the panel needs the space above the keyboard. */}
+      {typing ? null : (
+        <View style={[styles.mapButtons, { bottom: panelHeight + 14 }]}>
+          {train ? (
+            <MapButton icon="search" active={panel.kind === 'watch'} onPress={() => setPanel(panel.kind === 'watch' ? { kind: 'main' } : { kind: 'watch' })} label="Züge verfolgen" />
+          ) : null}
+          <MapButton icon="git-commit" active={railways} onPress={toggleRailways} label="Bahnstrecken einblenden" />
+          <MapButton icon="map" active={camera === 'overview'} onPress={() => selectCamera('overview')} label="Alle Züge zeigen" />
+          {trip.me ? <MapButton icon="navigate" active={camera === 'follow'} onPress={() => selectCamera('follow')} label="Mir folgen" /> : null}
+        </View>
+      )}
 
       <View
-        style={[styles.panel, shadow, { paddingBottom: insets.bottom + 12, maxHeight: height * 0.55 }]}
+        style={[
+          styles.panel,
+          shadow,
+          typing
+            ? { bottom: keyboardHeight, maxHeight: screenHeight - keyboardHeight - insets.top - 8 }
+            : { paddingBottom: insets.bottom + 12, maxHeight: height * 0.55 },
+        ]}
         onLayout={(e) => setPanelHeight(e.nativeEvent.layout.height)}
       >
-        <ScrollView contentContainerStyle={styles.panelContent} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={panelScroll}
+          contentContainerStyle={styles.panelContent}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => {
+            // Very small displays or large fonts: rather the text field than the headline.
+            if (typing && panel.kind === 'report') panelScroll.current?.scrollToEnd({ animated: false });
+          }}
+        >
           {panel.kind === 'report' && train ? (
             <ReportForm
               trainLabel={trainLabel(train)}
               initialCategory={panel.category}
+              compact={typing}
               onCancel={() => setPanel({ kind: 'main' })}
               onSend={async (input) => {
                 await trip.sendReport(train, input);
@@ -299,6 +326,13 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
                 {formatDistance(trip.distanceM)} in {formatDuration(trip.now - trip.startedAt)}. Das Reisetagebuch bleibt nur auf diesem
                 Gerät.
               </Text>
+              {trip.diaryReportIds.length > 0 ? (
+                <Text style={styles.muted}>
+                  {trip.diaryReportIds.length === 1
+                    ? 'Deine Meldung kommt mit ins Tagebuch.'
+                    : `Deine ${trip.diaryReportIds.length} Meldungen kommen mit ins Tagebuch.`}
+                </Text>
+              ) : null}
               <Button title="Im Tagebuch speichern" icon="book" onPress={() => void endRide(true)} />
               <Button title="Nicht speichern" variant="secondary" onPress={() => void endRide(false)} />
               <Button title="Weiterfahren" variant="ghost" onPress={() => setPanel({ kind: 'main' })} />
@@ -333,7 +367,12 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
                   onPress={() => watch.add(panel.key)}
                 />
               )}
-              <ReportList groups={otherReports} now={trip.now} empty="Keine aktuellen Meldungen für diesen Zug." />
+              <ReportList
+                groups={otherReports}
+                now={trip.now}
+                empty="Keine aktuellen Meldungen für diesen Zug."
+                onDelete={trip.deleteReport}
+              />
             </View>
           ) : train ? (
             <>
@@ -383,7 +422,9 @@ function TripScreen({ train, demo }: { train: string | null; demo: boolean }) {
                 <ReportList
                   groups={trip.myReports}
                   now={trip.now}
-                  empty="Noch keine Meldungen in den letzten 45 Minuten. Ist etwas los im Zug? Melde es für alle."
+                  empty={`Noch keine Meldungen in den letzten ${REPORT_MINUTES} Minuten. Ist etwas los im Zug? Melde es für alle.`}
+                  onDelete={trip.deleteReport}
+                  diary={{ ids: trip.diaryReportIds, onChange: trip.setReportInDiary }}
                 />
               </View>
               <Button title="Fahrt beenden" icon="stop-circle" variant="ghost" onPress={() => setPanel({ kind: 'end' })} />

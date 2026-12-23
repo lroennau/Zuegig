@@ -38,7 +38,7 @@ Die Regeln bewirken:
 - Zugnummern als Schlüssel nur in der Form `ICE123`, `RE1`, `S7`, `12345` (bis 5 Buchstaben, dann 1–6 Ziffern).
 - Jedes Gerät schreibt nur seine eigene Position (`positions/<ZUG>/<uid>`), mit plausiblen Werten (Tempo < 140 m/s ≈ 500 km/h).
 - Meldungen: nur neue anlegen, mit eigener Kennung (`by`), Serverzeit, bekannter Kategorie, Wagennummer bis 3 Ziffern, Hinweis bis 140 Zeichen. Ändern geht nicht. Löschen darf der Autor, und jeder darf Meldungen löschen, die älter als 24 Stunden sind (so räumen die Apps die Datenbank selbst auf).
-- Index auf `ts` für die Abfrage „Meldungen der letzten 45 Minuten“.
+- Index auf `ts` für die Abfrage „Meldungen der letzten 90 Minuten“.
 
 ## 5. Web-App registrieren
 

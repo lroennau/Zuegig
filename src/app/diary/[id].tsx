@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
+import { TripReportList } from '../../components/Reports';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import TrainMap from '../../components/TrainMap';
 import { DEFAULT_CENTER } from '../../config';
@@ -14,7 +15,7 @@ import { colors, radius, shadow } from '../../theme';
 
 export default function TripDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { ready, trips, removeTrip } = useDiary();
+  const { ready, trips, removeTrip, removeTripReport } = useDiary();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -71,6 +72,12 @@ export default function TripDetailScreen() {
               <Text style={styles.value}>{formatDuration((s.until ?? trip.endedAt) - s.since)}</Text>
             </View>
           ))}
+        </View>
+      ) : null}
+      {trip.reports.length > 0 ? (
+        <View style={[styles.card, shadow]}>
+          <Text style={styles.cardTitle}>Meine Meldungen</Text>
+          <TripReportList reports={trip.reports} onRemove={(reportId) => removeTripReport(trip.id, reportId)} />
         </View>
       ) : null}
       <Button

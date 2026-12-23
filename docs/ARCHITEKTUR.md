@@ -43,9 +43,11 @@ Neu bzw. anders: statt Gruppen per Code **Züge per Zugnummer**, statt Profil un
 2. **GPS** wie bei Windschatten (`useOwnLocation`); im Demo-Modus kommt meine Position aus der Simulation (`DemoTransport.subscribeOwnFixes`).
 3. **Pro Fix:** senden (höchstens alle 5 s, im Stand alle 30 s), ins Tagebuch (`lib/trip.ts`: Punkte ab 40 m Abstand, GPS-Sprünge > 500 km/h und Fixes mit > 100 m Ungenauigkeit fallen weg), Stillstand prüfen, Zielwecker prüfen.
 4. **Einmal pro Sekunde:** `locateTrains` (`lib/trains.ts`) bestimmt aus allen Positionen der letzten 5 Minuten je Zugnummer die Zugposition (siehe „Zugposition“). Auf die Karte kommen Züge mit mindestens so vielen Mitreisenden, wie in der Einstellung gewählt (mein eigener Zug immer). `fellowRiders` zählt die anderen Geräte in meinem Zug.
-5. **Meldungen:** `watchReports(ZUG)` fragt die Meldungen der letzten 45 Minuten ab (`orderByChild('ts')`). `groupReports` fasst gleiche Kategorie + Wagen zusammen und zählt verschiedene Autoren. Pro Gerät, Kategorie und Wagen ist alle 5 Minuten eine Meldung möglich. Beim Öffnen löscht die App bis zu 50 Meldungen, die älter als 24 Stunden sind.
+5. **Meldungen:** `watchReports(ZUG)` fragt die Meldungen der letzten 90 Minuten ab (`orderByChild('ts')`). `groupReports` fasst gleiche Kategorie + Wagen zusammen und zählt verschiedene Autoren. Pro Gerät, Kategorie und Wagen ist alle 5 Minuten eine Meldung möglich. Beim Öffnen löscht die App bis zu 50 Meldungen, die älter als 24 Stunden sind. Eigene Meldungen (`ReportGroup.own`) löscht `deleteReport` für alle; die Regeln erlauben das nur dem Autor. Eigene Meldungen einer Fahrt übernimmt der `TripRecorder` gleich beim Absenden ins Tagebuch (`Trip.reports`), abwählbar pro Meldung. Löschen entfernt sie auch dort.
 6. **Sicherung:** Alle 30 s speichert die App den Stand der Fahrt auf dem Gerät. Wird sie beendet, ohne dass die Fahrt endet, erscheint die Fahrt beim nächsten Start als „unterbrochen“ im Tagebuch.
 7. **Ende:** „Im Tagebuch speichern“ oder „Nicht speichern“. Die Position wird in Firebase gelöscht.
+
+**Tastatur:** `hooks/useKeyboardTop.ts` liefert die Oberkante der Bildschirmtastatur (Apps: `Keyboard`, Browser: `visualViewport`). Das Panel sitzt dann direkt darüber, und das Meldeformular schaltet auf die kompakte Ansicht um.
 
 Alle Stellschrauben stehen in `src/config.ts` (`TRIP`).
 

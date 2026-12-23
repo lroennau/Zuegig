@@ -3,7 +3,7 @@ import { cleanReportInput } from '../lib/reports';
 import type { Fix, ReportInput, RiderPosition, StatusReport } from '../types';
 import { DEMO_INITIAL_REPORTS, DEMO_LINES, DEMO_REPORT_POOL, DEMO_STRAYS, DEMO_TRAIN, type DemoReportSeed } from './demoData';
 import { DemoTrainSim } from './demoSim';
-import type { TrainTransport, TransportHandlers } from './types';
+import type { SentReport, TrainTransport, TransportHandlers } from './types';
 
 export const DEMO_SELF_ID = 'demo-me';
 /** New reports arrive every 20–40 s. */
@@ -83,9 +83,15 @@ export class DemoTransport implements TrainTransport {
     return () => set!.delete(onReports);
   }
 
-  async sendReport(train: string, input: ReportInput): Promise<void> {
-    const r = cleanReportInput(input);
-    this.addReport({ id: `demo-r${++this.seq}`, train, ...r, t: this.now(), by: DEMO_SELF_ID });
+  sendReport(train: string, input: ReportInput): SentReport {
+    const report: StatusReport = { id: `demo-r${++this.seq}`, train, ...cleanReportInput(input), t: this.now(), by: DEMO_SELF_ID };
+    this.addReport(report);
+    return { report, done: Promise.resolve() };
+  }
+
+  async deleteReport({ id, train }: Pick<StatusReport, 'id' | 'train'>): Promise<void> {
+    this.reports = this.reports.filter((r) => r.id !== id || r.by !== DEMO_SELF_ID);
+    this.notifyReports(train);
   }
 
   now(): number {
@@ -146,8 +152,12 @@ export class DemoTransport implements TrainTransport {
 
   private addReport(report: StatusReport): void {
     this.reports.push(report);
-    const list = this.reports.filter((r) => r.train === report.train);
-    this.reportListeners.get(report.train)?.forEach((listener) => listener(list));
+    this.notifyReports(report.train);
+  }
+
+  private notifyReports(train: string): void {
+    const list = this.reports.filter((r) => r.train === train);
+    this.reportListeners.get(train)?.forEach((listener) => listener(list));
   }
 
   private reportFrom(train: string, seed: DemoReportSeed, now: number): StatusReport {
