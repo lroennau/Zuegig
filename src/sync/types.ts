@@ -8,6 +8,9 @@ export type TransportHandlers = {
   onStatus: (status: TransportStatus, message?: string) => void;
 };
 
+/** A report on its way: usable right away, while `done` waits for the backend (long without a signal). */
+export type SentReport = { report: StatusReport; done: Promise<void> };
+
 /**
  * How positions and status reports travel. Two implementations: FirebaseTransport (live)
  * and DemoTransport (simulated trains and reports, no backend).
@@ -23,8 +26,10 @@ export interface TrainTransport {
   publishFix(fix: Fix): void;
   /** Follows the status reports of one train. Returns the unsubscribe function. */
   watchReports(train: string, onReports: (reports: StatusReport[]) => void): () => void;
-  /** Sends a status report for a train. */
-  sendReport(train: string, report: ReportInput): Promise<void>;
+  /** Sends a status report for a train. Throws if it cannot be sent at all. */
+  sendReport(train: string, report: ReportInput): SentReport;
+  /** Deletes one of my own reports for everyone. */
+  deleteReport(report: Pick<StatusReport, 'id' | 'train'>): Promise<void>;
   /** Current time in the transport's clock (server time for Firebase). */
   now(): number;
   /** Disconnects and removes my position. */

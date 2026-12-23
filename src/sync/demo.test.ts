@@ -72,14 +72,24 @@ describe('DemoTransport', () => {
     expect(trains.find((t) => t.key === DEMO_TRAIN)?.mine).toBe(true);
 
     let reports = 0;
-    demo.watchReports(DEMO_TRAIN, (list) => (reports = list.length));
+    let foreignId = '';
+    demo.watchReports(DEMO_TRAIN, (list) => {
+      reports = list.length;
+      foreignId = list[0].id;
+    });
     const initial = reports;
     expect(initial).toBeGreaterThan(0);
     vi.advanceTimersByTime(10 * 60_000);
     expect(reports).toBeGreaterThan(initial);
 
-    await demo.sendReport(DEMO_TRAIN, { category: 'wc', coach: '3', note: null });
-    expect(reports).toBeGreaterThan(initial + 1);
+    const before = reports;
+    const { report } = demo.sendReport(DEMO_TRAIN, { category: 'wc', coach: '3', note: null });
+    expect(reports).toBe(before + 1);
+    await demo.deleteReport(report);
+    expect(reports).toBe(before);
+    // Only my own reports can be deleted.
+    await demo.deleteReport({ id: foreignId, train: DEMO_TRAIN });
+    expect(reports).toBe(before);
     await demo.disconnect();
   });
 });

@@ -52,8 +52,8 @@ export type ReportGroup = {
   t: number;
   /** Notes, newest first (max. 3). */
   notes: string[];
-  /** I reported this one myself. */
-  mine: boolean;
+  /** My own reports in the group, newest first (these can be deleted). */
+  own: StatusReport[];
 };
 
 export function groupReports(reports: StatusReport[], opts: { now: number; maxAgeMs: number; myId?: string | null }): ReportGroup[] {
@@ -75,7 +75,7 @@ export function groupReports(reports: StatusReport[], opts: { now: number; maxAg
       count: new Set(list.map((r) => r.by)).size,
       t: list[0].t,
       notes: [...new Set(list.flatMap((r) => (r.note ? [r.note] : [])))].slice(0, 3),
-      mine: opts.myId ? list.some((r) => r.by === opts.myId) : false,
+      own: opts.myId ? list.filter((r) => r.by === opts.myId) : [],
     });
   }
   return result.sort((a, b) => b.t - a.t);

@@ -1,7 +1,11 @@
 import { haversine } from '../geo/geo';
 import { decodePolyline, encodePolyline } from '../geo/polylineCodec';
-import type { Fix, LatLon } from '../types';
+import type { Fix, LatLon, StatusReport } from '../types';
+import { decodeReport } from './reports';
 import type { Standstill } from './standstill';
+
+/** One of my own status reports, kept with the ride. */
+export type TripReport = Pick<StatusReport, 'id' | 'category' | 'coach' | 'note' | 't'>;
 
 /**
  * A ride in the travel diary. Stays on this device only (never uploaded):
@@ -19,6 +23,8 @@ export type Trip = {
   /** m/s */
   maxSpeed: number | null;
   standstills: Standstill[];
+  /** My own reports during the ride, oldest first. */
+  reports: TripReport[];
   /** Recorded in the demo. */
   demo: boolean;
   /** The app was closed during the ride; saved from the last snapshot. */
@@ -43,6 +49,7 @@ export class TripRecorder {
   private distance = 0;
   private maxSpeed: number | null = null;
   private stops: Standstill[] = [];
+  private ownReports = new Map<string, TripReport>();
 
   constructor(init: { id: string; train: string; startedAt: number; demo: boolean }) {
     this.id = init.id;
@@ -71,6 +78,20 @@ export class TripRecorder {
     this.stops.push(stop);
   }
 
+  /** Keeps one of my reports for the diary. */
+  addReport({ id, category, coach, note, t }: TripReport): void {
+    this.ownReports.set(id, { id, category, coach, note, t });
+  }
+
+  removeReport(id: string): void {
+    this.ownReports.delete(id);
+  }
+
+  /** Ids of the reports that go into the diary. */
+  get reportIds(): string[] {
+    return [...this.ownReports.keys()];
+  }
+
   get distanceM(): number {
     return this.distance;
   }
@@ -93,6 +114,7 @@ export class TripRecorder {
       distanceM: Math.round(this.distance),
       maxSpeed: this.maxSpeed,
       standstills,
+      reports: [...this.ownReports.values()].sort((a, b) => a.t - b.t),
       demo: this.demo,
       ...(interrupted ? { interrupted } : null),
     };
@@ -137,9 +159,19 @@ export function decodeTrip(raw: unknown): Trip | null {
     distanceM: typeof t.distanceM === 'number' ? t.distanceM : 0,
     maxSpeed: typeof t.maxSpeed === 'number' ? t.maxSpeed : null,
     standstills,
+    reports: Array.isArray(t.reports) ? t.reports.map(decodeTripReport).filter((r): r is TripReport => r !== null) : [],
     demo: t.demo === true,
     ...(t.interrupted === true ? { interrupted: true } : null),
   };
+}
+
+/** Diary entries from before reports were kept have none; broken ones are dropped. */
+function decodeTripReport(raw: unknown): TripReport | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.id !== 'string') return null;
+  const report = decodeReport(r.id, '', { cat: r.category, coach: r.coach, note: r.note, ts: r.t, by: '' });
+  return report && { id: report.id, category: report.category, coach: report.coach, note: report.note, t: report.t };
 }
 
 /** Bounding box of several tracks (for the coverage map), null if empty. */

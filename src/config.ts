@@ -55,7 +55,7 @@ export const TRIP = {
    */
   locate: { trainLengthM: 400, lateralM: 50, headingToleranceDeg: 60, movingSpeed: 3, maxExtrapolateMs: 60_000 },
   /** Status reports count for this long. */
-  reportMaxAgeMs: 45 * 60_000,
+  reportMaxAgeMs: 90 * 60_000,
   /** Reports older than this may be deleted by any client (keeps the database small). */
   reportDeleteAfterMs: 24 * 60 * 60_000,
   /** One report per category and coach per device within this time. */

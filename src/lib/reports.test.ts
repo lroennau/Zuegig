@@ -49,6 +49,7 @@ describe('reports', () => {
       ['voll:5', 1],
     ]);
     expect(groups[0].notes).toEqual(['neu', 'alt']);
-    expect(groups[0].mine).toBe(true);
+    expect(groups[0].own.map((o) => o.t)).toEqual([1000]);
+    expect(groups[1].own).toHaveLength(1);
   });
 });

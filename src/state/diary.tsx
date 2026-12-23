@@ -18,6 +18,8 @@ type DiaryContextValue = {
   lastTrain: string | null;
   addTrip: (trip: Trip) => Promise<void>;
   removeTrip: (id: string) => Promise<void>;
+  /** Takes one of my reports out of a stored ride. */
+  removeTripReport: (tripId: string, reportId: string) => Promise<void>;
   rememberTrain: (train: string) => Promise<void>;
 };
 
@@ -77,14 +79,19 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     [persist],
   );
   const removeTrip = useCallback((id: string) => persist((list) => list.filter((t) => t.id !== id)), [persist]);
+  const removeTripReport = useCallback(
+    (tripId: string, reportId: string) =>
+      persist((list) => list.map((t) => (t.id === tripId ? { ...t, reports: t.reports.filter((r) => r.id !== reportId) } : t))),
+    [persist],
+  );
   const rememberTrain = useCallback(async (train: string) => {
     setLastTrain(train);
     await AsyncStorage.setItem(LAST_TRAIN_KEY, train);
   }, []);
 
   const value = useMemo(
-    () => ({ ready, trips, lastTrain, addTrip, removeTrip, rememberTrain }),
-    [ready, trips, lastTrain, addTrip, removeTrip, rememberTrain],
+    () => ({ ready, trips, lastTrain, addTrip, removeTrip, removeTripReport, rememberTrain }),
+    [ready, trips, lastTrain, addTrip, removeTrip, removeTripReport, rememberTrain],
   );
   return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

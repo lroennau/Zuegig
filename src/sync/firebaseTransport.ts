@@ -25,13 +25,13 @@ import { isValidTrainKey } from '../lib/trainNumber';
 import type { Fix, ReportInput, StatusReport } from '../types';
 import { getFirebaseApp } from './firebase';
 import { getFirebaseAuth } from './firebaseAuth';
-import type { TrainTransport, TransportHandlers } from './types';
+import type { SentReport, TrainTransport, TransportHandlers } from './types';
 
 /**
  * Live sync via Firebase Realtime Database.
  *
  *   positions/{TRAIN}/{uid}     { lat, lon, v?, h?, acc?, ts }          every ~5 s, removed on disconnect
- *   reports/{TRAIN}/{pushId}    { cat, coach?, note?, ts, by }          status reports, deleted after 24 h
+ *   reports/{TRAIN}/{pushId}    { cat, coach?, note?, ts, by }          status reports, deleted after 24 h or by their author
  *
  * A position only exists while the device is connected and riding: the server deletes it as
  * soon as the connection drops (onDisconnect), and ending the ride deletes it right away.
@@ -161,14 +161,24 @@ export class FirebaseTransport implements TrainTransport {
     }
   }
 
-  async sendReport(train: string, input: ReportInput): Promise<void> {
+  sendReport(train: string, input: ReportInput): SentReport {
     if (!this.uid) throw new Error('Noch nicht verbunden.');
     if (!isValidTrainKey(train)) throw new Error('Ungültige Zugnummer.');
     const r = cleanReportInput(input);
     const node: Record<string, unknown> = { cat: r.category, ts: serverTimestamp(), by: this.uid };
     if (r.coach) node.coach = r.coach;
     if (r.note) node.note = r.note;
-    await set(push(ref(this.db, `reports/${train}`)), node);
+    const target = push(ref(this.db, `reports/${train}`));
+    return {
+      report: { id: target.key!, train, ...r, t: this.now(), by: this.uid },
+      done: set(target, node),
+    };
+  }
+
+  async deleteReport({ id, train }: Pick<StatusReport, 'id' | 'train'>): Promise<void> {
+    if (!isValidTrainKey(train)) throw new Error('Ungültige Zugnummer.');
+    // The rules allow this only for the author.
+    await remove(ref(this.db, `reports/${train}/${id}`));
   }
 
   now(): number {

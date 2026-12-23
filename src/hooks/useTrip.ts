@@ -5,7 +5,7 @@ import { TRIP, isFirebaseConfigured } from '../config';
 import { checkAlarm, type AlarmCheck, type DestinationAlarm } from '../lib/destinationAlarm';
 import { describeError } from '../lib/errors';
 import { formatDistance } from '../lib/format';
-import { groupReports, type ReportGroup } from '../lib/reports';
+import { cleanReportInput, groupReports, type ReportGroup } from '../lib/reports';
 import { StandstillDetector, type Standstill } from '../lib/standstill';
 import { fellowRiders, locateTrains, type TrainSummary } from '../lib/trains';
 import { TripRecorder, type Trip } from '../lib/trip';
@@ -41,6 +41,8 @@ export type TripState = {
   fellows: number;
   /** Reports on my train, grouped. */
   myReports: ReportGroup[];
+  /** Ids of my reports that go into the diary with this ride. */
+  diaryReportIds: string[];
   standstill: Standstill | null;
   alarm: DestinationAlarm | null;
   alarmCheck: AlarmCheck | null;
@@ -50,6 +52,10 @@ export type TripState = {
 
 export type TripActions = {
   sendReport: (train: string, input: ReportInput) => Promise<void>;
+  /** Deletes one of my own reports for everyone, also from this ride's diary entry. */
+  deleteReport: (report: StatusReport) => Promise<void>;
+  /** Keeps one of my own reports for the diary, or leaves it out. */
+  setReportInDiary: (report: StatusReport, keep: boolean) => void;
   /** Follows the reports of another train (e.g. one tapped on the map). */
   watchReports: (train: string, onReports: (groups: ReportGroup[]) => void) => () => void;
   setAlarm: (destination: LatLon | null, radiusM?: number) => void;
@@ -77,6 +83,7 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
   const [me, setMe] = useState<Fix | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [myReportsRaw, setMyReportsRaw] = useState<StatusReport[]>([]);
+  const [diaryReportIds, setDiaryReportIds] = useState<string[]>([]);
   const [standstill, setStandstill] = useState<Standstill | null>(null);
   const [alarm, setAlarmState] = useState<DestinationAlarm | null>(null);
   const [alarmCheck, setAlarmCheck] = useState<AlarmCheck | null>(null);
@@ -212,17 +219,52 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
     [myReportsRaw, now, myId],
   );
 
+  const setReportInDiary = useCallback(
+    (report: StatusReport, keep: boolean) => {
+      if (!recorder) return;
+      if (keep) recorder.addReport(report);
+      else recorder.removeReport(report.id);
+      setDiaryReportIds(recorder.reportIds);
+    },
+    [recorder],
+  );
+
   const sendReport = useCallback(
     async (target: string, input: ReportInput) => {
-      const key = `${target}:${input.category}:${input.coach ?? ''}`;
+      const key = cooldownKey(target, cleanReportInput(input));
       const last = sentReports.current.get(key);
       if (last && Date.now() - last < TRIP.reportCooldownMs) {
         throw new Error('Das hast du gerade schon gemeldet. Danke!');
       }
-      await transport.sendReport(target, input);
+      const { report, done } = transport.sendReport(target, input);
+      // Into the diary right away: without a signal, `done` may not settle before the ride ends.
+      setReportInDiary(report, true);
+      try {
+        await done;
+      } catch (e) {
+        setReportInDiary(report, false);
+        throw e;
+      }
       sentReports.current.set(key, Date.now());
     },
-    [transport],
+    [transport, setReportInDiary],
+  );
+
+  const deleteReport = useCallback(
+    async (report: StatusReport) => {
+      const kept = recorder?.reportIds.includes(report.id) ?? false;
+      // First the diary: without a signal, the deletion may not be confirmed before the ride ends.
+      setReportInDiary(report, false);
+      try {
+        await transport.deleteReport(report);
+      } catch (e) {
+        setReportInDiary(report, kept);
+        throw e;
+      }
+      // A corrected report may follow at once.
+      sentReports.current.delete(cooldownKey(report.train, report));
+    },
+    [transport, recorder, setReportInDiary],
   );
 
   const watchReports = useCallback(
@@ -305,12 +347,15 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
     located,
     fellows,
     myReports,
+    diaryReportIds,
     standstill,
     alarm,
     alarmCheck,
     now,
     myId,
     sendReport,
+    deleteReport,
+    setReportInDiary,
     watchReports,
     setAlarm,
     setAlarmRadius,
@@ -318,4 +363,8 @@ export function useTrip({ train, demo, minRiders }: TripOptions): TripState & Tr
     testAlarmSound,
     finish,
   };
+}
+
+function cooldownKey(train: string, { category, coach }: Pick<ReportInput, 'category' | 'coach'>): string {
+  return `${train}:${category}:${coach ?? ''}`;
 }
